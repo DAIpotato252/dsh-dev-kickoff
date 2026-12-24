@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** Cordis plugin name. Skill content version: 0.2.0. */
+/** Cordis plugin name. Skill content version: 0.3.0. */
 export const name = 'dsh-dev-kickoff'
 
 /** Required host service: skill registry. */

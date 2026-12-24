@@ -1,7 +1,7 @@
 {
   "name": "dsh-dev-kickoff",
-  "version": "0.1.0",
-  "description": "开发前置规划技能插件：需求确认稿（门禁①）→ 开发计划与分组（门禁②）→ 多会话独立开工启动包。",
+  "version": "0.2.0",
+  "description": "开发前置规划技能插件：大白话复述与场景例子澄清需求（门禁①）→ 含验证方式的计划与串行分组（门禁②）→ 凭真实证据回写进度的独立开工启动包。",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",

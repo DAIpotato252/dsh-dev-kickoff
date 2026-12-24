@@ -1,18 +1,24 @@
 # Dev Preflight Planner (dsh-dev-kickoff)
 
-A pre-development planning skill plugin for DeepSeek Harness. It turns vague feature ideas into a confirmed requirement brief, a phased module plan with conflict-safe session grouping, and standalone kickoff packs that independent sessions (or subagents) can execute in parallel.
+A pre-development planning skill plugin for DeepSeek Harness, built for wish-driven ("vibe") coding and non-programmer founders. It aligns on goals in plain language first, turns 2–3 concrete usage scenarios into verifiable acceptance criteria, breaks work into a phased module plan with explicit verification methods and serial-first session grouping, and produces kickoff packs that require real verification evidence before marking work done.
 
 ## The three hard gates
 
-1. **Gate 1 — Requirement brief**: Three required items must be complete: what to build (requirement), purpose & value (why), and verifiable acceptance criteria. The skill writes `01-需求确认稿.md` and refuses to produce a development plan until you explicitly confirm the current version of the brief.
-2. **Gate 2 — Plan and session grouping**: Breaks work down as Stage → Part → Module (`M1.1` IDs) into `02-开发计划与进度.md`, with a shared interface contract table, exclusive ownership of shared files, and suggested session groups (1–3 related modules each by default). Final session kickoff packs are generated only after you explicitly confirm both the plan and the grouping. Changing groups bumps the plan version and requires re-confirmation.
+1. **Gate 1 — Requirement brief**: Restates the user's goal in plain words (without pushing model assumptions), then uses multiple-choice questions plus 2–3 concrete real-life scenarios to complete three required items: what to build (requirement), purpose & value, and verifiable acceptance criteria. Writes `01-需求确认稿.md` and refuses to produce a development plan until you explicitly confirm the current version.
+2. **Gate 2 — Plan and session grouping**: Breaks work down as Stage → Part → Module (`M1.1` IDs) into `02-开发计划与进度.md`, with a verification-method & required-evidence column, shared interface contract table, exclusive ownership of shared files, and session groups (1–3 related modules each by default, executed serially by default; parallel only as an isolated advanced option). Final kickoff packs are generated only after you explicitly confirm both the plan and the grouping. Changing groups bumps the plan version and requires re-confirmation.
 3. **Gate 3 — Planning only, no business code**: During preflight, the skill writes only planning documents under `<target-project>/docs/preflight/`. It never creates or edits business code, app configuration, or implementation tests on its own initiative.
+
+## Evidence-backed completion (anti fake-green) & plain-language updates
+
+- Every module's completion check ends in a three-state verdict: `已验证通过` (verified) / `未通过` (failed) / `无法判定` (inconclusive).
+- Only `已验证通过` may be marked `已完成` (`[x]`), and only with recorded actual commands/operations, real output summaries, and evidence paths. A green build alone is not acceptance evidence; inconclusive runs are marked `受阻` with reasons.
+- All confirmations and progress updates lead with a plain-language summary, a tiny (≤6 box) flow/progress diagram, and decisions needed (with recommended options and trade-offs), keeping technical details below.
 
 ## Outputs (under `<target-project>/docs/preflight/`)
 
-- `01-需求确认稿.md`: background/goals, in-scope & out-of-scope, acceptance criteria, constraints/risks, and confirmation log.
-- `02-开发计划与进度.md`: hierarchical module breakdown, dependencies, shared contracts, shared-file ownership, session grouping, live status table (`待开始` / `进行中` / `已完成`), and handoff notes.
-- `sessions/会话XX-<名称>启动包.md`: eight-part kickoff pack (goals, absolute paths of must-read files, owned modules & acceptance criteria, forbidden edit boundaries, interface contracts, coding conventions, progress-update rules, handoff protocol).
+- `01-需求确认稿.md`: five elements (with scenario-grounded acceptance criteria), suggested focus points, in/out of scope, open questions, and Gate 1 log.
+- `02-开发计划与进度.md`: shared contracts, hierarchical module table (`未开始` / `进行中` / `已完成` / `受阻`), verification methods & evidence, dependencies, shared-file ownership, serial-first session grouping, Gate 2 log, and append-only handoff/evidence log.
+- `sessions/会话XX-<名称>启动包.md`: eight-part kickoff pack (goals, absolute must-read paths, owned modules with acceptance & verification methods, edit boundaries, interface contracts, coding conventions, start-of-work progress rules, and evidence-based completion + plain/technical handoff).
 
 ## How to invoke
 

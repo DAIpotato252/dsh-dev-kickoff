@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "开发前置规划 (dsh-dev-kickoff)",
+    "description": "开发前先过三道门禁：需求确认稿 → 开发计划与会话分组 → 多会话独立开工启动包，不确认不往下走、规划阶段不写业务代码。",
+    "detail": "./docs/DETAIL.zh.md"
+  }
+}

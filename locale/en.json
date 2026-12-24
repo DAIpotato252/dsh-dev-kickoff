@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Dev Preflight Planner (dsh-dev-kickoff)",
+    "description": "Three-gate pre-development planning skill: requirement brief, phased module plan with session grouping, and standalone kickoff packs for parallel sessions.",
+    "detail": "./docs/DETAIL.md"
+  }
+}

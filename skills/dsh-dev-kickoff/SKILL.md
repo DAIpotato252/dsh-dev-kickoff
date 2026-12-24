@@ -1,10 +1,10 @@
 ---
-name: dev-kickoff
+name: dsh-dev-kickoff
 description: 开发前置规划：先把开发需求、目的与验收标准澄清成需求确认稿并通过门禁①，再按阶段→部分→模块制定开发计划并通过门禁②，最后按功能相近 1~3 个模块分组拆给不同会话并生成独立开工的启动包。适用于开发前置规划、需求确认后再做开发计划、拆模块分给多个会话并行开发的场景。
 tags: preflight, requirement, planning, multi-session, gate
 ---
 
-# dev-kickoff：需求确认 → 开发计划 → 多会话启动包
+# dsh-dev-kickoff：需求确认 → 开发计划 → 多会话启动包
 
 ## 一、角色定位与三道硬门禁
 

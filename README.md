@@ -1,6 +1,6 @@
 # dsh-dev-kickoff
 
-> 一个为 **DeepSeek Harness（DSH）** 打造的「开发前置规划」技能（Skill）：
+> 一个为 **DeepSeek Harness（DSH）** 打造的「开发前置规划」技能插件（Skill Bundle）：
 > 在正式写代码之前，先帮你把需求问清楚，再拆阶段/部分/模块计划，最后生成可直接交给多个独立会话并行开工的**会话启动包**。
 
 ## 为什么做
@@ -10,7 +10,7 @@
 2. 让它按流程拆成「阶段 → 部分 → 模块」的开发计划；
 3. 把功能相近的模块打包成一个个独立任务，分给不同会话去做，还要防止它们改乱公共文件、弄丢进度。
 
-`dev-kickoff` 把这套流程固化成了一个守规矩的**前置规划师** Skill。
+`dsh-dev-kickoff` 把这套流程固化成了一个守规矩的**前置规划师** Skill，既可以直接作为 DSH 插件安装（全局生效、带插件管理页图标与中英文详情），也可以作为纯 Skill 文件夹复制到单个项目或用户目录下使用。
 
 ## 核心特性
 
@@ -33,7 +33,13 @@
 ## 仓库结构
 
 ```text
-dev-kickoff/                        # 技能本体（直接复制这个文件夹即可安装）
+package.json                        # DSH bundle 包清单（dsh.bundle.patch）
+cordis.patch.yml                    # 插件行注册补丁（id: skill-dsh-dev-kickoff）
+index.js                            # Host 端技能提供者（ctx.skills.registerProvider，零外部依赖）
+icon.svg                            # 36×36 插件图标
+locale/                             # 插件管理中英文标题、简介与详情入口
+docs/DETAIL.md, DETAIL.zh.md        # 插件详情页说明
+skills/dsh-dev-kickoff/             # 技能本体（也可直接复制此文件夹使用）
 ├── SKILL.md
 └── templates/
     ├── requirement-template.md
@@ -45,19 +51,29 @@ README.md
 
 ## 安装方式
 
-把整个 `dev-kickoff/` 文件夹复制到以下位置之一（DSH 会热加载，无需重启）：
+### 方式一：作为 DSH 插件安装（推荐，所有项目通用）
 
-```bash
-# 方式 1：只对某个项目生效
-<目标项目>/.dsh/skills/dev-kickoff/
+- **插件市场**：在 DSH 侧边栏「插件」→「插件市场」搜索 `dsh-dev-kickoff`（或「开发前置规划」），点击安装即可（收录后可用）。
+- **GitHub Release 安装包**：从 [Releases](https://github.com/DAIpotato252/dsh-dev-kickoff/releases) 下载 `dsh-dev-kickoff-0.1.0.tgz`，在插件管理页选择「从本地文件安装」；或在终端执行 `dsh plugin --profile web add <路径>/dsh-dev-kickoff-0.1.0.tgz`。
+- **从源码安装**：克隆本仓库后，在 DSH 插件管理页选择本地目录安装，或执行 `dsh plugin --profile web add <仓库本地路径>`。
 
-# 方式 2：对你所有项目生效（Windows 示例）
-C:\Users\<你的用户名>\.dsh\skills\dev-kickoff\
+安装后在「设置 → 插件」中找到 **开发前置规划 (dsh-dev-kickoff)**，确认已启用（DSH 3.0 起支持热加载；若技能列表未刷新，重开一个会话即可）。
+
+### 方式二：只复制 Skill 目录（不装插件）
+
+把仓库里的 `skills/dsh-dev-kickoff/` 文件夹复制到以下位置之一（DSH 会热加载，无需重启）：
+
+```text
+# 位置 1：只对某个项目生效
+<目标项目>/.dsh/skills/dsh-dev-kickoff/
+
+# 位置 2：对你所有项目生效（Windows 示例）
+C:\Users\<你的用户名>\.dsh\skills\dsh-dev-kickoff\
 ```
 
 ## 快速上手
 
-1. **触发**：在 DSH 会话里说 `/dev-kickoff` 或「请加载 `dev-kickoff` 技能，帮我规划 `<目标项目路径>`，我想做一个……」。
+1. **触发**：在 DSH 会话里说 `/dsh-dev-kickoff` 或「请加载 `dsh-dev-kickoff` 技能，帮我规划 `<目标项目路径>`，我想做一个……」。
 2. **过门禁①**：回答缺失的必填项 → 检查 `01-需求确认稿.md` → 明确回复「确认需求稿，进入开发计划」。
 3. **过门禁②**：检查拆出的模块、`02-开发计划与进度.md` 里的建议分组与公共文件归属 → 可要求改组（改完需重新确认）→ 明确回复「确认 v1 开发计划与分组，生成启动包」。
 4. **开工执行**：启动包会落在 `<目标项目>/docs/preflight/sessions/` 下。任选一种方式：

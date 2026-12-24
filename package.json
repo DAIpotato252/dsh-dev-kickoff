@@ -1,0 +1,54 @@
+{
+  "name": "dsh-dev-kickoff",
+  "version": "0.1.0",
+  "description": "开发前置规划技能插件：需求确认稿（门禁①）→ 开发计划与分组（门禁②）→ 多会话独立开工启动包。",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "author": "DAIpotato252",
+  "homepage": "https://github.com/DAIpotato252/dsh-dev-kickoff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DAIpotato252/dsh-dev-kickoff.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DAIpotato252/dsh-dev-kickoff/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "skill",
+    "preflight",
+    "requirement",
+    "planning",
+    "multi-session"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon.svg": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "skills/dsh-dev-kickoff",
+    "README.md",
+    "使用说明.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

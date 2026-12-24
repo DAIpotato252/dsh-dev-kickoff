@@ -6,3 +6,7 @@ Thumbs.db
 # Local sandbox ACL backup (machine-specific, never publish)
 .acl-recovery/
 __pycache__/
+
+# Build / pack artifacts
+*.tgz
+node_modules/

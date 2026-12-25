@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Dev Preflight Planner (dsh-dev-kickoff)",
-    "description": "Three-gate pre-development planning skill: plain-language restatement & scenario-based requirement brief, phased plan with verification methods and serial-first grouping, and kickoff packs requiring real verification evidence.",
+    "title": "Dev Preflight Planner (dev-kickoff)",
+    "description": "Plan by scope and risk, confirm requirements and assignments, and record evidence. Work is serial by default. For isolated parallel tasks, one coordinator verifies the integrated result.",
     "detail": "./docs/DETAIL.md"
   }
 }

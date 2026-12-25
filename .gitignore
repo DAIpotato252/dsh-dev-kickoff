@@ -10,3 +10,4 @@ __pycache__/
 # Build / pack artifacts
 *.tgz
 node_modules/
+dist/

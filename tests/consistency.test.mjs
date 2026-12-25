@@ -1,20 +1,28 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { checkSkillConsistency } from '../scripts/check-skill-consistency.mjs';
 
 test('当前插件可注册，模板能由实际验收脚本解析，文档包含使用示例', async () => {
   await checkSkillConsistency();
 });
 
+// Windows 上从带中文的源码目录递归 cpSync 可能让测试子进程退出。
+function copyFixture(source, target) {
+  if (statSync(source).isFile()) return writeFileSync(target, readFileSync(source));
+  mkdirSync(target);
+  for (const file of readdirSync(source)) copyFixture(join(source, file), join(target, file));
+}
+
 // 每个样本使用独立目录，避免 ESM 缓存复用上一次加载的 SKILL.md。
 function changedFixture(t, file, before, after) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'dsh-consistency-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const item of ['package.json', 'index.js', 'cordis.patch.yml', 'skills', 'locale', 'docs', 'README.md', '使用说明.md']) {
-    cpSync(new URL(`../${item}`, import.meta.url), join(root, item), { recursive: true });
+  for (const item of ['package.json', 'index.js', 'cordis.patch.yml', 'skills', 'locale', 'docs', 'README.md', '使用说明.md', '通用版使用说明.md']) {
+    copyFixture(fileURLToPath(new URL(`../${item}`, import.meta.url)), join(root, item));
   }
   const path = join(root, file);
   const source = readFileSync(path, 'utf8');
@@ -24,7 +32,7 @@ function changedFixture(t, file, before, after) {
   return root;
 }
 
-const skill = 'skills/dsh-dev-kickoff';
+const skill = 'skills/dev-kickoff';
 
 test('发现技能 name 与实际注册包名不一致', async (t) => {
   const root = changedFixture(t, `${skill}/SKILL.md`, /^name:.*$/m, 'name: other-skill');

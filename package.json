@@ -1,21 +1,23 @@
 {
-  "name": "dsh-dev-kickoff",
-  "version": "0.3.1",
-  "description": "开发前置规划技能插件：大白话复述与场景例子澄清需求（门禁①）→ 含验证方式的计划与串行分组（门禁②）→ 凭真实证据回写进度的独立开工启动包。",
+  "name": "dev-kickoff",
+  "version": "0.4.0",
+  "description": "开发前置规划工具，支持通用提示词、Agent Skill、MCP 和 DSH。按改动范围选择流程，检查并行冲突并记录验收证据。",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",
   "license": "MIT",
   "author": "DAIpotato252",
-  "homepage": "https://github.com/DAIpotato252/dsh-dev-kickoff",
+  "homepage": "https://github.com/DAIpotato252/dev-kickoff",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/DAIpotato252/dsh-dev-kickoff.git"
+    "url": "git+https://github.com/DAIpotato252/dev-kickoff.git"
   },
   "bugs": {
-    "url": "https://github.com/DAIpotato252/dsh-dev-kickoff/issues"
+    "url": "https://github.com/DAIpotato252/dev-kickoff/issues"
   },
   "keywords": [
+    "agent-skills",
+    "mcp",
     "dsh-plugin",
     "dsh",
     "deepseek-harness",
@@ -27,7 +29,9 @@
   ],
   "scripts": {
     "test": "node --test",
-    "test:consistency": "node scripts/check-skill-consistency.mjs"
+    "test:consistency": "node scripts/check-skill-consistency.mjs",
+    "build:portable": "node scripts/build-portable.mjs",
+    "build": "npm run build:portable && npm pack --ignore-scripts --pack-destination dist"
   },
   "engines": {
     "dsh": "^0.3.0-rc.5"
@@ -46,8 +50,10 @@
     "locale/*.json",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
-    "skills/dsh-dev-kickoff",
+    "prompts/dev-kickoff.txt",
+    "skills/dev-kickoff",
     "README.md",
+    "通用版使用说明.md",
     "使用说明.md"
   ],
   "dsh": {

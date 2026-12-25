@@ -31,6 +31,8 @@ export async function checkSkillConsistency(root = repo) {
     assert.ok(entry.invocation.userInvocable && entry.invocation.modelInvocable, '技能须能由用户和模型调用');
   }
   assert.equal(fileURLToPath(candidate.locator), join(root, dir, 'SKILL.md'));
+  assert.ok(skill.content.includes('ask_user_question'), 'DSH 适配层未加载交互规则');
+  assert.doesNotMatch(read(dir + '/SKILL.md'), /\bdsh\b|ask_user_question|cordis/i, '通用技能不应依赖 DSH');
   assert.ok(skill.description?.trim() && skill.description === candidate.description, '技能描述为空或不一致');
 
   const loadTemplate = (type) => {
@@ -41,6 +43,10 @@ export async function checkSkillConsistency(root = repo) {
   const requirement = loadTemplate('requirement');
   const plan = loadTemplate('plan-progress');
   const session = loadTemplate('session-prompt');
+  loadTemplate('parallel-worker');
+  const parallel = await import(pathToFileURL(join(root, dir, 'scripts/parallel-check.mjs')));
+  const batch = JSON.parse(read(dir + '/templates/parallel-example.json'));
+  assert.equal(parallel.assessParallel(batch).decision, 'candidate', '并行示例与实际检查器不一致');
   for (const field of ['开发需求', '要达成什么目的', '什么算完成（验收标准）']) {
     assert.ok(requirement.includes(`### ${field}`) && skill.content.includes(field), `需求稿缺少必填项 ${field}`);
   }

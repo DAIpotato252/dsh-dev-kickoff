@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "开发前置规划 (dsh-dev-kickoff)",
-    "description": "开发前先过三道门禁：大白话复述与场景例子确认需求 → 含验证方式的计划与串行分组 → 凭真实验证证据回写进度的开工启动包。",
+    "title": "开发前置规划 (dev-kickoff)",
+    "description": "按改动范围和风险规划需求与分工。默认串行，隔离并行时由主会话统一验收并记录证据。",
     "detail": "./docs/DETAIL.zh.md"
   }
 }

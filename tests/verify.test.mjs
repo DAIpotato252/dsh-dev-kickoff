@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { checkPlan, extractVerifyCommand, parseModuleRows, verifyModule } from '../skills/dsh-dev-kickoff/scripts/preflight-verify.mjs';
+import { checkPlan, extractVerifyCommand, parseModuleRows, verifyModule } from '../skills/dev-kickoff/scripts/preflight-verify.mjs';
 
 const pass = "import test from 'node:test'; test('passes', () => {});";
 const skip = "import test from 'node:test'; test.skip('skipped', () => {});";
@@ -85,12 +85,13 @@ for (const inProcess of [false, true]) {
 }
 
 test('进程内测试按 --cwd 读取文件，重跑重新加载，并拒绝截断组合命令', async (t) => {
-  const { run, options, command, plan } = fixture(t, true);
+  const { run, options, command, plan, save } = fixture(t, true);
   const code = pass + " import { writeFileSync } from 'node:fs'; writeFileSync('ran.txt', 'ok');";
   assert.ok((await run(code)).ok);
   assert.ok(existsSync(join(options.cwd, 'ran.txt')));
-  assert.ok((await checkPlan(options)).ok);
-  const result = await run(pass, { cmd: command + ' && node other.mjs' });
+  assert.ok((await checkPlan({ ...options, rerun: true })).ok);
+  save(plan().replace(command, command + ' && node other.mjs'));
+  const result = await run(pass);
   assert.match(result.reason, /单个/);
   assert.doesNotMatch(plan(), /已完成/);
 });
@@ -151,4 +152,90 @@ test('只查证据也能识别失败日志和错用的模块日志，支持中�
   assert.match((await check()).failures[0].reason, /未记录成功/);
   writeFileSync(logPath, '手工验证的实际输出');
   assert.ok((await check()).ok);
+});
+
+test('拒绝临时换命令取证，计划修改后不能沿用旧命令的日志', async (t) => {
+  const { run, options, command, plan, save } = fixture(t);
+  const before = plan();
+  const retry = await run(fail, { cmd: 'node -e "process.exit(0)"' });
+  assert.match(retry.reason, /--cmd/);
+  assert.equal(plan(), before);
+  assert.equal(existsSync(retry.logPath), false);
+  assert.ok((await run(pass, { cmd: command })).ok);
+  save(plan().replace(command, 'node other.test.mjs'));
+  const result = await checkPlan({ ...options, noRerun: true });
+  assert.equal(result.ok, false);
+  assert.match(result.failures[0].reason, /日志命令/);
+});
+
+test('受阻、未开工、前置缺失或待回归时不运行下游验收，修复后允许串行完成', async (t) => {
+  const { run, options, command, plan, save } = fixture(t);
+  const downstream = { ...options, module: 'M1.10' };
+  const partial = plan().replace('手工检查 | 无', '验收命令：' + command + ' | M1.1');
+  for (const status of ['未开始', '受阻']) {
+    save(partial.replace('未开始', status));
+    assert.match((await verifyModule(downstream)).reason, /开工条件/);
+  }
+  const started = partial.replace('未开始', '进行中');
+  for (const dependency of ['M1.1', 'M1.99', 'M1.10']) {
+    save(started.replace('| M1.1 | 会话02', '| ' + dependency + ' | 会话02'));
+    const denied = await verifyModule(downstream);
+    assert.match(denied.reason, /前置模块/);
+    assert.equal(existsSync(denied.logPath), false);
+  }
+  save(started);
+  const upstream = await run(pass);
+  assert.ok(upstream.ok);
+  const valid = plan();
+  for (const invalid of [valid.replace('｜实测证据', '【需回归验证：修改】 ｜实测证据'),
+    valid.replace(upstream.logPath, '不存在'), valid.replace('[x]', '[ ]')]) {
+    save(invalid);
+    assert.match((await verifyModule(downstream)).reason, /前置模块/);
+  }
+  save(valid);
+  assert.ok((await verifyModule(downstream)).ok);
+  const check = () => checkPlan({ ...options, noRerun: true, requireComplete: true });
+  assert.ok((await check()).ok);
+  save(plan().replace('已完成', '进行中').replace('[x]', '[ ]'));
+  const bad = await checkPlan({ ...options, noRerun: true });
+  assert.ok(bad.failures.some((f) => f.moduleId === 'M1.10' && f.reason.includes('前置模块')));
+});
+
+test('同一进程不同项目不能争用 cwd，进程内重跑也持有验收锁', async (t) => {
+  const a = fixture(t, true);
+  const b = fixture(t, true);
+  const originalCwd = process.cwd();
+  const first = a.run(pass);
+  assert.match((await b.run(pass)).reason, /进程内验收/);
+  assert.match((await checkPlan(b.options)).failures[0].reason, /进程内验收/);
+  assert.ok((await first).ok);
+  assert.equal(process.cwd(), originalCwd);
+  const rerun = checkPlan({ ...a.options, rerun: true });
+  assert.equal(existsSync(a.file + '.verify.lock'), true);
+  assert.ok((await rerun).ok);
+  assert.equal(existsSync(a.file + '.verify.lock'), false);
+  assert.ok((await b.run(pass)).ok);
+  assert.equal(process.cwd(), originalCwd);
+});
+
+test('自定义证据目录不能覆盖其他模块的验收日志', async (t) => {
+  const { run, options, plan, save, command } = fixture(t);
+  const evidenceDir = join(options.cwd, 'shared');
+  save(plan().replace('手工检查', '验收命令：' + command).replace('未开始', '进行中'));
+  const first = await run(pass, { evidenceDir });
+  const log = readFileSync(first.logPath, 'utf8');
+  const second = await verifyModule({ ...options, module: 'M1.10', evidenceDir });
+  assert.match(second.reason, /M1\.1 使用/);
+  assert.equal(readFileSync(first.logPath, 'utf8'), log);
+  assert.equal((await checkPlan({ ...options, noRerun: true })).checkedCount, 1);
+});
+
+test('最终检查要求真实勾选清单，常规交接仍接受旧格式记录', async (t) => {
+  const { run, options, plan, save } = fixture(t);
+  assert.ok((await run(pass)).ok);
+  save(plan().split('\r\n')[0]);
+  assert.ok((await checkPlan({ ...options, noRerun: true })).ok);
+  const final = await checkPlan({ ...options, noRerun: true, requireComplete: true });
+  assert.equal(final.ok, false);
+  assert.match(final.failures[0].reason, /勾选清单/);
 });

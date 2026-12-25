@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
@@ -8,10 +9,11 @@ const DEFAULT_TIMEOUT = 120000;
 const USAGE = [
   '用法：node preflight-verify.mjs <子命令> [参数]',
   '  verify --file <进度文件> --module <模块编号> [--cmd <命令>] [--evidence-dir <目录>]',
-  '  check  --file <进度文件> [--no-rerun]',
-  '通用参数：--cwd <项目目录>  --timeout <毫秒，默认 120000>  --in-process  --help',
-  'verify 执行验收并回写进度与日志。check 默认重跑已完成模块的命令。',
-  '不信任进度文件时用 check --no-rerun，仅检查表格和证据，不执行命令。',
+  '  check  --file <进度文件> [--rerun [--affected M1.1,M1.2] | --no-rerun] [--require-complete]',
+  '通用参数：--expect-version <计划版本>  --cwd <项目目录>  --timeout <毫秒，默认 120000>  --in-process  --help',
+  'verify 仅用于进行中或已完成模块，同一份进度文件一次只允许一个 verify。--cmd 必须与计划相同。',
+  'check 默认仅检查表格和证据。--rerun 明确要求执行已完成模块的自动化命令，手工项需另行复核。',
+  '局部复测加 --affected 指定变更模块及其下游。最终验收用 --require-complete --rerun。',
   '--in-process 仅支持 node <单个测试文件.js/.mjs/.cjs>。',
 ].join('\n');
 
@@ -23,6 +25,7 @@ function parsePlan(markdown) {
   const checklist = new Map();
   const failures = [];
   const seen = new Set();
+  const header = {};
   let fence;
   let hasChecklist = false;
   const lines = markdown.split(/\r?\n/);
@@ -38,6 +41,16 @@ function parsePlan(markdown) {
       fence = new RegExp('^' + marker[0] + '{' + marker.length + ',}$');
       continue;
     }
+    if (rows.length === 0) {
+      const field = /^>\s*(版本|状态)\s*[：:]\s*(.+)$/.exec(text);
+      if (field) {
+        const key = field[1] === '版本' ? 'version' : 'status';
+        if (header[key] != null) failures.push({ moduleId: '-', reason: '计划头字段重复：' + field[1] });
+        header[key] = field[2].trim();
+      }
+    }
+    const record = /^-\s+当前状态\s*[：:]\s*(.+)$/.exec(text);
+    if (record) header.confirmation = record[1].trim();
     if (/^#+\s*模块完成勾选清单/.test(text)) hasChecklist = true;
     const checkbox = CHECKBOX.exec(line);
     if (checkbox) {
@@ -62,7 +75,21 @@ function parsePlan(markdown) {
   for (const moduleId of checklist.keys()) {
     if (!seen.has(moduleId)) failures.push({ moduleId, reason: '清单中的编号不在模块总表中' });
   }
-  return { rows, checklist, hasChecklist, failures, lines };
+  return { rows, checklist, hasChecklist, failures, lines, header };
+}
+
+function checkHeader(plan, options, requireApproval) {
+  const { version, status } = plan.header;
+  // 兼容只有模块表的旧文件。新启动包显式指定所依据的版本。
+  if (options.expectVersion != null && options.expectVersion !== version) {
+    return '计划版本不符，预期 ' + options.expectVersion + '，实际 ' + (version ?? '未标明');
+  }
+  if (requireApproval && (version || status || options.expectVersion) && !/^已确认(?:（门禁②已通过）)?$/.test(status ?? '')) {
+    return '计划未确认或状态不明，不能执行验收或宣布交付';
+  }
+  if (requireApproval && plan.header.confirmation && plan.header.confirmation !== '已确认') {
+    return '计划确认记录尚未通过，请先核对文档头与门禁②记录';
+  }
 }
 
 export function parseModuleRows(markdown) {
@@ -105,7 +132,7 @@ export function extractEvidencePaths(evidenceCellText) {
   return paths;
 }
 
-function evidenceFailure(file, moduleId) {
+function evidenceFailure(file, moduleId, planned) {
   const stat = statSync(file);
   if (!stat.isFile()) return '证据路径不是文件';
   if (!stat.size) return '证据文件为空';
@@ -120,9 +147,60 @@ function evidenceFailure(file, moduleId) {
     const match = /^模块编号：([^\r\n]+)\r?\n执行的命令：/.exec(header);
     if (!match) return;
     if (match[1] !== moduleId) return '验收日志属于其他模块 ' + match[1];
+    if (!planned || /^执行的命令：([^\r\n]+)/m.exec(header)?.[1] !== planned) return '日志命令与计划不符，请重新验收';
     if (!/^内部退出码：0$/m.test(header)) return '验收日志未记录成功退出';
   } finally {
     closeSync(fd);
+  }
+}
+
+// 验收前和交接时共用同一套就绪条件，沿依赖链检查上游证据。
+function completedFailure(plan, row) {
+  if (row.status !== '已完成') return '状态为' + row.status;
+  if (plan.hasChecklist && !plan.checklist.get(row.moduleId)?.checked) return '已完成但未勾选';
+  if (row.evidence.includes('【需回归验证')) return '存在未消除的回归标记';
+  if (!row.evidence.includes('｜实测证据：')) return '缺少实测证据段';
+  const paths = extractEvidencePaths(row.evidence);
+  if (!paths.length) return '实测证据段没有绝对日志路径';
+  for (const file of paths) {
+    try {
+      const reason = evidenceFailure(file, row.moduleId, extractVerifyCommand(row.evidence));
+      if (reason) return reason + '：' + file;
+    } catch (error) {
+      return '证据文件不可读或不存在：' + file + '（' + error.message + '）';
+    }
+  }
+}
+
+function dependencies(row) {
+  return row.cells[4] === '无' ? [] : row.cells[4].split(/[,，]/).map((id) => id.trim());
+}
+
+// 总表已经按拓扑顺序校验。按整项编号匹配，避免 M1.1 误选 M1.10。
+function affectedRows(rows, affected) {
+  const selected = new Set(affected);
+  for (const row of rows) {
+    if (dependencies(row).some((id) => selected.has(id))) selected.add(row.moduleId);
+  }
+  return selected;
+}
+
+function dependencyFailure(plan, row) {
+  const byId = new Map(plan.rows.map((r) => [r.moduleId, r]));
+  const pending = [row];
+  const seen = new Set();
+  while (pending.length) {
+    const current = pending.pop();
+    if (seen.has(current.moduleId)) continue;
+    seen.add(current.moduleId);
+    for (const id of dependencies(current)) {
+      const upstream = byId.get(id);
+      if (!upstream) return '找不到前置模块 ' + id;
+      if (upstream.lineIndex >= current.lineIndex) return '依赖成环或前置模块未排在当前模块之前：' + id;
+      const reason = completedFailure(plan, upstream);
+      if (reason) return '前置模块 ' + id + '：' + reason;
+      pending.push(upstream);
+    }
   }
 }
 
@@ -151,9 +229,14 @@ function tapFailure(stdout) {
   if (passes.includes(0)) return '没有测试通过（# pass 0）';
 }
 
+// 进程内模式的 cwd 属于整个进程，不能在同一进程里同时切到另一个项目。
+let inProcessActive = false;
+const IN_PROCESS_BUSY = '正在运行进程内验收，请等待结束后再调用';
+
 // 独立工作线程避免 node:test 重复执行时复用模块缓存，也能在超时后终止测试。
 async function runInProcess(file, cwd, timeout, env) {
   const previous = process.cwd();
+  inProcessActive = true;
   try {
     process.chdir(cwd);
     const worker = new Worker(path.resolve(file), {
@@ -177,6 +260,7 @@ async function runInProcess(file, cwd, timeout, env) {
     });
     return { status, stdout, stderr, error };
   } finally {
+    inProcessActive = false;
     process.chdir(previous);
   }
 }
@@ -260,8 +344,52 @@ function validTimeout(value) {
   return Number.isInteger(value) && value > 0 && value <= 2147483647;
 }
 
+async function withPlanLock(options, run, reject) {
+  // 锁覆盖读计划、跑命令、写日志与进度。冲突时不启动第二条可能产生副作用的命令。
+  let file, lock, fd;
+  try {
+    file = realpathSync(options.file);
+    lock = file + '.verify.lock';
+    fd = openSync(lock, 'wx');
+  } catch (error) {
+    const reason = error.code === 'EEXIST'
+      ? '进度文件正在验收，未执行命令。请等前一次结束后重试。若进程已异常退出，核实锁文件：' + lock
+      : '无法打开进度文件或创建验收锁：' + error.message;
+    return reject(reason);
+  }
+  try {
+    writeFileSync(fd, JSON.stringify({ pid: process.pid, module: options.module, started: new Date().toISOString() }));
+    return await run(options, file);
+  } finally {
+    closeSync(fd);
+    unlinkSync(lock);
+  }
+}
+
 export async function verifyModule(options) {
-  const file = path.resolve(options.file);
+  const reject = (reason) => ({ ok: false, exitCode: 1, reason });
+  if (inProcessActive) return reject(IN_PROCESS_BUSY);
+  return withPlanLock(options, verifyUnderLock, reject);
+}
+
+// 在目标目录内换名，避免读者看见只写入了一部分的 Markdown 或日志。
+function replaceFile(file, text) {
+  const tmp = file + '.' + randomUUID() + '.tmp';
+  const fd = openSync(tmp, 'wx', existsSync(file) ? statSync(file).mode : 0o666);
+  try {
+    try {
+      writeFileSync(fd, text, 'utf8');
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, file);
+  } catch (error) {
+    if (existsSync(tmp)) unlinkSync(tmp);
+    throw error;
+  }
+}
+
+async function verifyUnderLock(options, file) {
   const moduleId = options.module;
   const evidenceDir = path.resolve(options.evidenceDir ?? path.join(path.dirname(file), 'evidence', moduleId ?? ''));
   const logPath = path.join(evidenceDir, 'verify.log');
@@ -275,21 +403,28 @@ export async function verifyModule(options) {
   const row = plan.rows.find((candidate) => candidate.moduleId === moduleId);
   const reject = (reason) => ({ ok: false, exitCode: 1, logPath, reason });
   if (plan.failures.length) return reject(plan.failures.map((f) => f.moduleId + '：' + f.reason).join('\n'));
+  const denied = checkHeader(plan, options, true);
+  if (denied) return reject(denied);
   if (!row) return reject('模块编号不存在：' + moduleId);
+  if (row.status !== '进行中' && row.status !== '已完成') return reject('模块为' + row.status + '，请先核对开工条件并改为进行中');
+  const blocked = dependencyFailure(plan, row);
+  if (blocked) return reject(blocked);
   if (plan.hasChecklist && !plan.checklist.has(moduleId)) return reject('勾选清单缺少该模块');
   const cwd = resolveCwd(file, options.cwd);
   const timeout = options.timeout ?? DEFAULT_TIMEOUT;
   if (!validTimeout(timeout)) return reject('--timeout 必须是 1 到 2147483647 之间的整数');
-  const planned = extractVerifyCommand(row.evidence);
-  const command = options.cmd?.trim() ?? planned;
+  const command = extractVerifyCommand(row.evidence);
+  if (!command) return reject('缺少验收命令，手工验收请按计划另存真实证据');
+  if (options.cmd != null && options.cmd.trim() !== command) return reject('--cmd 必须与计划中的验收命令一致');
+  const other = plan.rows.find((r) => r !== row && extractEvidencePaths(r.evidence).some((p) => path.relative(p, logPath) === ''));
+  if (other) return reject('日志位置已被 ' + other.moduleId + ' 使用，请分配独立证据目录');
   if (/[|\r\n｜]/.test(command) || /[|\r\n｜]/.test(logPath)) return reject('命令和日志路径不能包含竖线或换行');
-  if (row.evidence.includes('【需回归验证') && command !== planned) return reject('回归验证必须重跑原验收命令');
   const startedAt = new Date().toISOString();
   const result = await runAcceptance(command, { cwd, timeout, inProcess: options.inProcess });
   const endedAt = new Date().toISOString();
   const log = formatLog({
     moduleId,
-    command: command ?? '',
+    command,
     mode: options.inProcess ? 'in-process' : 'external',
     cwd,
     startedAt,
@@ -300,15 +435,15 @@ export async function verifyModule(options) {
   });
   if (readFileSync(file, 'utf8') !== markdown) return reject('验收期间进度文件已变更，未覆盖进度或日志，请重新验证');
   mkdirSync(evidenceDir, { recursive: true });
-  writeFileSync(logPath, log, 'utf8');
+  replaceFile(logPath, log);
   const updated = updatePlan(plan, row, {
     newline: markdown.includes('\r\n') ? '\r\n' : '\n',
     ok: result.exitCode === 0,
-    command: command ?? '',
+    command,
     logPath,
     exitCode: result.exitCode,
   });
-  writeFileSync(file, updated, 'utf8');
+  replaceFile(file, updated);
   return {
     ok: result.exitCode === 0,
     exitCode: result.exitCode,
@@ -318,56 +453,99 @@ export async function verifyModule(options) {
 }
 
 export async function checkPlan(options) {
-  const settings = options ?? {};
-  const failures = [];
-  if (!settings.file) return { ok: false, checkedCount: 0, failures: [{ moduleId: '-', reason: '必须提供 --file' }] };
+  const settings = { ...options };
+  const reject = (reason) => ({ ok: false, checkedCount: 0, failures: [{ moduleId: '-', reason }] });
+  if (inProcessActive) return reject(IN_PROCESS_BUSY);
+  if (!settings.file) return reject('必须提供 --file');
+  if (settings.rerun && settings.noRerun) return reject('--rerun 与 --no-rerun 不能同时使用');
+  // 只有显式选择 --rerun 才执行文档中的命令。
+  settings.noRerun = settings.rerun !== true;
+  if (settings.affected !== undefined) {
+    if (settings.noRerun || settings.requireComplete) return reject('--affected 只能与 --rerun 配合，不能用于 --require-complete 最终验收');
+    if (typeof settings.affected !== 'string' || !/^M\d+\.\d+(?:[,，]M\d+\.\d+)*$/.test(settings.affected)) {
+      return reject('--affected 需要逗号分隔的模块编号，例如 M1.1,M2.1');
+    }
+    settings.affected = settings.affected.split(/[,，]/);
+  }
   const file = path.resolve(settings.file);
-  if (!existsSync(file)) return { ok: false, checkedCount: 0, failures: [{ moduleId: '-', reason: `进度文件不存在：${file}` }] };
+  if (!existsSync(file)) return reject('进度文件不存在：' + file);
+  // 纯记录检查始终只读，完整重跑与 verify 互斥，避免验收命令争用资源。
+  if (settings.noRerun) return checkSnapshot(settings, realpathSync(file));
+  return withPlanLock(settings, checkSnapshot, reject);
+}
+
+async function checkSnapshot(settings, file) {
+  const failures = [];
   const timeout = settings.timeout ?? DEFAULT_TIMEOUT;
   if (!validTimeout(timeout)) {
     return { ok: false, checkedCount: 0, failures: [{ moduleId: '-', reason: '--timeout 必须是 1 到 2147483647 之间的整数' }] };
   }
-  const plan = parsePlan(readFileSync(file, 'utf8'));
+  const lockedByWriter = () => settings.noRerun && existsSync(file + '.verify.lock');
+  const busy = () => ({ ok: false, checkedCount: 0, failures: [{ moduleId: '-', reason: '验收进行中或检查期间进度发生变化，请稍后重试' }] });
+  if (lockedByWriter()) return busy();
+  const markdown = readFileSync(file, 'utf8');
+  const plan = parsePlan(markdown);
   if (plan.failures.length) return { ok: false, checkedCount: 0, failures: plan.failures };
-  if (plan.hasChecklist) {
+  const denied = checkHeader(plan, settings, !settings.noRerun || settings.requireComplete);
+  if (denied) failures.push({ moduleId: '-', reason: denied });
+  if (plan.hasChecklist || settings.requireComplete) {
     for (const { moduleId, status } of plan.rows) {
       const item = plan.checklist.get(moduleId);
       if (!item) failures.push({ moduleId, reason: '勾选清单缺少该模块' });
       else if (item.checked !== (status === '已完成')) failures.push({ moduleId, reason: '勾选清单与模块状态不一致' });
     }
   }
-  const rows = plan.rows.filter((row) => row.status === '已完成');
-  const cwd = resolveCwd(file, settings.cwd);
-  for (const row of rows) {
-    if (row.evidence.includes('【需回归验证')) {
-      failures.push({ moduleId: row.moduleId, reason: '存在未消除的回归标记' });
-    }
-    const evidenceIndex = row.evidence.indexOf('｜实测证据：');
-    if (evidenceIndex < 0) {
-      failures.push({ moduleId: row.moduleId, reason: '缺少实测证据段' });
-    } else {
-      const evidencePaths = extractEvidencePaths(row.evidence);
-      if (evidencePaths.length === 0) failures.push({ moduleId: row.moduleId, reason: '实测证据段没有绝对日志路径' });
-      for (const evidencePath of evidencePaths) {
-        try {
-          const reason = evidenceFailure(evidencePath, row.moduleId);
-          if (reason) failures.push({ moduleId: row.moduleId, reason: reason + '：' + evidencePath });
-        } catch (error) {
-          failures.push({ moduleId: row.moduleId, reason: `证据文件不可读或不存在：${evidencePath}（${error.message}）` });
-        }
+  const rows = [];
+  const previous = new Map();
+  for (const row of plan.rows) {
+    const { moduleId, status } = row;
+    for (const id of dependencies(row)) {
+      const upstream = previous.get(id);
+      if (!upstream) failures.push({ moduleId, reason: '前置模块不存在或顺序错误：' + id });
+      else if (status === '已完成' && upstream.status !== '已完成') {
+        failures.push({ moduleId, reason: '前置模块未完成：' + id });
       }
     }
-    if (!settings.noRerun) {
-      const command = extractVerifyCommand(row.evidence);
-      if (!command) failures.push({ moduleId: row.moduleId, reason: '缺少验收命令' });
-      else {
-        const result = await runAcceptance(command, { cwd, timeout, inProcess: settings.inProcess });
-        if (result.output) console.log(`[${row.moduleId}] 验收输出：\n${result.output.trimEnd()}`);
-        if (result.exitCode !== 0) failures.push({ moduleId: row.moduleId, reason: '验收命令重跑失败：' + result.reason });
+    previous.set(moduleId, row);
+    if (status !== '已完成') {
+      if (settings.requireComplete) failures.push({ moduleId, reason: '最终验收要求全部完成，当前状态：' + status });
+      continue;
+    }
+    rows.push(row);
+    const reason = completedFailure(plan, row);
+    if (reason) failures.push({ moduleId, reason });
+  }
+  for (const id of settings.affected ?? []) {
+    if (!previous.has(id)) failures.push({ moduleId: id, reason: '--affected 的编号不在计划内' });
+    else if (previous.get(id).status !== '已完成') failures.push({ moduleId: id, reason: '请先验收变更模块，再复测下游' });
+  }
+  const selected = settings.affected ? affectedRows(plan.rows, settings.affected) : null;
+  const reruns = [];
+  const manual = [];
+  for (const row of rows) {
+    if (selected && !selected.has(row.moduleId)) continue;
+    const command = extractVerifyCommand(row.evidence);
+    if (command) reruns.push({ moduleId: row.moduleId, command });
+    else if (/^验证方式：\s*手工/.test(row.evidence)) manual.push(row.moduleId);
+    else if (!settings.noRerun || settings.requireComplete) failures.push({ moduleId: row.moduleId, reason: '缺少验收命令，手工项请明确写“验证方式：手工…”' });
+  }
+  if (failures.length) return { ok: false, checkedCount: rows.length, failures };
+  const cwd = resolveCwd(file, settings.cwd);
+  const rerunIds = [];
+  if (!settings.noRerun) {
+    for (const { moduleId, command } of reruns) {
+      if (readFileSync(file, 'utf8') !== markdown) return busy();
+      const result = await runAcceptance(command, { cwd, timeout, inProcess: settings.inProcess });
+      rerunIds.push(moduleId);
+      if (result.output) console.log(`[${moduleId}] 验收输出：\n${result.output.trimEnd()}`);
+      if (result.exitCode !== 0) {
+        failures.push({ moduleId, reason: '验收命令重跑失败：' + result.reason });
+        break;
       }
     }
   }
-  return { ok: failures.length === 0, checkedCount: rows.length, failures };
+  if (lockedByWriter() || readFileSync(file, 'utf8') !== markdown) return busy();
+  return { ok: failures.length === 0, checkedCount: rows.length, failures, totalCount: plan.rows.length, rerunIds, manual };
 }
 
 export async function main(argv) {
@@ -382,18 +560,19 @@ export async function main(argv) {
   }
   const subcommand = argv[0];
   const options = { inProcess: false, noRerun: false };
-  const keys = { '--file': 'file', '--module': 'module', '--cmd': 'cmd', '--evidence-dir': 'evidenceDir', '--cwd': 'cwd', '--timeout': 'timeout' };
+  const keys = { '--file': 'file', '--module': 'module', '--cmd': 'cmd', '--evidence-dir': 'evidenceDir', '--cwd': 'cwd', '--timeout': 'timeout', '--expect-version': 'expectVersion', '--affected': 'affected' };
+  const flags = { '--in-process': 'inProcess', '--require-complete': 'requireComplete', '--no-rerun': 'noRerun', '--rerun': 'rerun' };
   const allowed = new Set(subcommand === 'verify'
-    ? ['--file', '--module', '--cmd', '--evidence-dir', '--cwd', '--timeout', '--in-process']
-    : ['--file', '--cwd', '--timeout', '--in-process', '--no-rerun']);
+    ? ['--file', '--module', '--cmd', '--evidence-dir', '--cwd', '--timeout', '--in-process', '--expect-version']
+    : ['--file', '--cwd', '--timeout', '--in-process', '--no-rerun', '--rerun', '--affected', '--require-complete', '--expect-version']);
   for (let index = 1; index < argv.length; index += 1) {
     const argument = argv[index];
     if (!allowed.has(argument)) {
       console.error(`未知参数：${argument}\n${USAGE}`);
       return 1;
     }
-    if (argument === '--in-process' || argument === '--no-rerun') {
-      options[argument === '--in-process' ? 'inProcess' : 'noRerun'] = true;
+    if (flags[argument]) {
+      options[flags[argument]] = true;
       continue;
     }
     if (index + 1 >= argv.length || argv[index + 1].startsWith('--')) {
@@ -422,7 +601,11 @@ export async function main(argv) {
       return result.exitCode;
     }
     const result = await checkPlan(options);
-    if (result.ok) console.log(`check 通过：共检查 ${result.checkedCount} 个已完成模块。`);
+    if (result.ok) {
+      const summary = options.rerun ? '实际重跑 ' + (result.rerunIds.join(', ') || '0 项') : '仅查记录，未重跑';
+      console.log(`check 通过（${summary}）：已完成 ${result.checkedCount}/${result.totalCount} 个模块。`);
+      if (result.manual.length) console.log('手工项需另行复核：' + result.manual.join(', '));
+    }
     else for (const failure of result.failures) console.error(`${failure.moduleId}：${failure.reason}`);
     return result.ok ? 0 : 1;
   } catch (error) {

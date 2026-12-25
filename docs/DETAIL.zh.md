@@ -24,11 +24,11 @@
    - 需求稿确认后再变更时，`01-需求确认稿.md` 第六节 `修订差异对照` 会追加差异行（版本、日期、变更前 → 变更后、原因、波及模块、处理结果），无变更时写 `无`。
    - 进度文件中受影响模块的第 4 列证据段会被加上 `【需回归验证：…】` 标记。即使它原来是 `已完成`，也必须重跑验收通过后才能消除标记、更新实测证据；带未消除标记的 `已完成` 无法通过 `check` 体检。
 2. **自动验收与防假绿体检脚本 `preflight-verify.mjs`**
-   - 脚本随包提供，路径为 `skills/dsh-dev-kickoff/scripts/preflight-verify.mjs`，零第三方依赖。
+   - 验收脚本需要 Node.js 18.18+，零第三方依赖。示例使用源码相对路径。安装后请换成启动包中的脚本绝对路径，在目标项目根目录运行。
    - 模块第 4 列按 `验证方式：…；验收命令：<可直接执行的命令>；必交证据：…` 书写（`验收命令` 内容内不要含中文分号 `；` 或竖线 `|`）。
-   - `verify` 子命令示例：`node skills/dsh-dev-kickoff/scripts/preflight-verify.mjs verify --file docs/preflight/02-开发计划与进度.md --module M1.1 --in-process --cwd .`。它把真实输出写入 `docs/preflight/evidence/<模块>/verify.log`，仅在内部退出码 0 且 TAP 满足 `# fail 0`、`# pass ≥ 1` 时自动回写 `已完成`、`[x]`、清除重验标记并追加 `｜实测证据`。
-   - `check` 子命令示例：`node skills/dsh-dev-kickoff/scripts/preflight-verify.mjs check --file docs/preflight/02-开发计划与进度.md --in-process`（加 `--no-rerun` 可只查证据不重跑命令）。它只读不改任何文件，专门抓「手填 `｜实测证据`、日志文件不存在或为空、残留重验标记、重跑失败」四类假绿，抓到即返回退出码 1（全通过返回 0）。
-   - `--in-process` 适用场景：在禁止管道子进程的沙箱/受限环境里必须加（避免 `EPERM`），普通开发环境可不加，直接用默认外部子进程模式。
+   - `verify` 子命令示例：`node skills/dsh-dev-kickoff/scripts/preflight-verify.mjs verify --file docs/preflight/02-开发计划与进度.md --module M1.1 --cwd .`。它把真实输出写入 `docs/preflight/evidence/<模块>/verify.log`，仅在内部退出码 0 时（TAP 另须 `# fail 0`、`# cancelled 0`、`# pass ≥ 1`）自动回写 `已完成`、`[x]`、清除重验标记并追加 `｜实测证据`。
+   - `node skills/dsh-dev-kickoff/scripts/preflight-verify.mjs check --file docs/preflight/02-开发计划与进度.md --cwd .` 检查总表、勾选、非空证据和回归标记，默认重跑已完成模块的命令。`check` 自身不改进度或日志，重跑的命令可能产生副作用。来源不明时先加 `--no-rerun`，审阅命令和相关脚本后再重跑。
+   - 禁止启动子进程时，可以为 `node tests/xxx.test.mjs` 形式的单文件 `node:test` 命令加 `--in-process`，用独立工作线程执行，不支持附加参数或组合命令。
 3. **契约文件与进场验房回执**
    - 跨会话共享的机器可读契约文件推荐放在 `docs/preflight/contracts/<名称>.json`，共享契约表登记其 `version` 与原始字节 SHA-256 前 12 位哈希（哈希不写进契约 JSON 内部）。
    - 下游会话开工先重算原始字节哈希、核对 `version`：一致时在进度文件第五节写入 `- **契约验房回执**：已核对 <契约文件绝对路径>，版本 <version>，SHA-256前12位 <hash> → 一致` 再开工；不一致立即停止开工、待开工模块标 `受阻` 并报告用户，严禁私改契约或上游脚本。

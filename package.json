@@ -1,6 +1,6 @@
 {
   "name": "dsh-dev-kickoff",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "开发前置规划技能插件：大白话复述与场景例子澄清需求（门禁①）→ 含验证方式的计划与串行分组（门禁②）→ 凭真实证据回写进度的独立开工启动包。",
   "type": "module",
   "main": "./index.js",
@@ -26,7 +26,7 @@
     "multi-session"
   ],
   "scripts": {
-    "test": "node tests/verify.test.mjs && node tests/check.test.mjs && node tests/preflight-cli-e2e.test.mjs && node tests/skill-md.test.mjs && node tests/plan-req-templates.test.mjs && node tests/session-template.test.mjs && node tests/consistency.test.mjs && node tests/preflight-selftest.test.mjs",
+    "test": "node --test",
     "test:consistency": "node scripts/check-skill-consistency.mjs"
   },
   "engines": {

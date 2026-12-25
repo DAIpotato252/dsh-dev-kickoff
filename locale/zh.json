@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "开发前置规划 (dev-kickoff)",
-    "description": "按改动范围和风险规划需求与分工。默认串行，隔离并行时由主会话统一验收并记录证据。",
-    "detail": "./docs/DETAIL.zh.md"
-  }
-}

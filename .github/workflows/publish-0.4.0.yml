@@ -1,0 +1,39 @@
+name: Publish dev-kickoff v0.3.1 and v0.4.0
+on:
+  push:
+    branches: [downloads-v0.4.0]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository_id == '1509462187' && github.event.created == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the seven distribution files
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Publish the two tested commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES_031: |-
+            保留旧版 DSH 包名和调用方式。修复验收日志、命令与完成状态的检查，补齐回归测试。沿用旧环境请下载 dsh-dev-kickoff-0.3.1.tgz。
+          NOTES_040: |-
+            项目更名为 dev-kickoff。按改动风险选择轻量、标准或分批流程。默认串行，明确需要并行时可检查写入范围、依赖和共享资源。主会话负责合并与复验。
+
+            ### 选择一个入口
+
+            - 聊天模型可直接复制 dev-kickoff.txt。
+            - 通用合集 dev-kickoff-universal-0.4.0.zip 含纯文本、Agent Skill、MCP 和使用指南。
+            - 只用一种客户端时可单独下载 skill 或 mcp 压缩包。
+            - DSH 请安装 dev-kickoff-0.4.0.tgz。先停用旧插件，保留项目里的 docs/preflight/。
+            - 开发和测试请下载 dev-kickoff-source-0.4.0.zip。
+
+            check 默认只读。复跑前请先核对验收命令，再加 --rerun。
+        run: |
+          set -euo pipefail
+          gh release create v0.3.1 v0.3.1/dsh-dev-kickoff-0.3.1.tgz --target 0321633683e30f46690ad5422cf26ba4ea7cc328 --latest=false --title 'v0.3.1 · DSH 验收修复' --notes "$NOTES_031"
+          gh release create v0.4.0 v0.4.0/dev-kickoff.txt v0.4.0/dev-kickoff-*.zip v0.4.0/dev-kickoff-0.4.0.tgz SHA256SUMS --target cb02977571a6e3c867378a64c526d0450db08ba9 --latest --title 'v0.4.0 · Dev Kickoff 通用版与 DSH 适配包' --notes "$NOTES_040"

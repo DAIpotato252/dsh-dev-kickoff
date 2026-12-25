@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "Dev Preflight Planner (dev-kickoff)",
-    "description": "Plan by scope and risk, confirm requirements and assignments, and record evidence. Work is serial by default. For isolated parallel tasks, one coordinator verifies the integrated result.",
-    "detail": "./docs/DETAIL.md"
-  }
-}

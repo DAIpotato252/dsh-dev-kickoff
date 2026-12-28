@@ -60,8 +60,11 @@ test('发现启动包模板回退到 PowerShell & 语法提示', async (t) => {
 });
 
 test('发现 README 下载链接版本落后于 package.json', async (t) => {
-  const root = changedFixture(t, 'README.md', /releases\/download\/v0\.4\.3\//g, 'releases/download/v0.4.1/');
-  await assert.rejects(checkSkillConsistency(root), /下载链接版本 v0\.4\.1/);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const tags = ['v' + pkg.version, 'v' + pkg.version.replace(/\.0$/, '')].map((tag) => tag.replace(/\./g, '\\.'));
+  const pattern = new RegExp(`releases/download/(?:${tags.join('|')})/`, 'g');
+  const root = changedFixture(t, 'README.md', pattern, 'releases/download/v0.0.1/');
+  await assert.rejects(checkSkillConsistency(root), /下载链接版本 v0\.0\.1/);
 });
 
 test('发现只读 check 丢失不代表功能已通过的提示', async (t) => {

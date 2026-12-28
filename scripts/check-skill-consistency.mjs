@@ -73,6 +73,8 @@ export async function checkSkillConsistency(root = repo) {
     const { meta } = JSON.parse(read(`locale/${lang}.json`));
     docs.push(meta.detail);
   }
+  const fullTag = 'v' + pkg.version;
+  const shortTag = 'v' + pkg.version.replace(/\.0$/, '');
   for (const file of docs) {
     const text = read(file);
     const commands = Array.from(text.matchAll(/\bpreflight-verify\.mjs["']?\s+(verify|check)\b/g), (match) => match[1]);
@@ -80,7 +82,7 @@ export async function checkSkillConsistency(root = repo) {
       assert.ok(commands.includes(command), `${file} 缺少正确的 ${command} 命令示例`);
     }
     for (const match of text.matchAll(/releases\/download\/(v[0-9][^/\s)]*)\/([^)\s]+)/g)) {
-      assert.equal(match[1], 'v' + pkg.version, `${file} 下载链接版本 ${match[1]} 与 package.json 版本 ${pkg.version} 不一致`);
+      assert.ok(match[1] === fullTag || match[1] === shortTag, `${file} 下载链接版本 ${match[1]} 与 package.json 版本 ${pkg.version} 不一致`);
     }
   }
 }

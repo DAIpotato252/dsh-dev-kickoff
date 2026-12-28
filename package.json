@@ -1,6 +1,6 @@
 {
   "name": "dev-kickoff",
-  "version": "0.4.3",
+  "version": "0.2.0",
   "description": "开发前置规划工具，支持通用提示词、Agent Skill、MCP 和 DSH。按改动范围选择流程，检查并行冲突并记录验收证据。",
   "type": "module",
   "main": "./index.js",

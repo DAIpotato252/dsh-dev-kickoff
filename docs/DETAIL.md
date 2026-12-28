@@ -2,7 +2,7 @@
 
 A pre-development planning skill plugin for DeepSeek Harness, built for wish-driven ("vibe") coding and non-programmer founders. It aligns on goals in plain language first, turns concrete usage scenarios into verifiable acceptance criteria, breaks work into a phased module plan with explicit verification methods and serial-first session grouping, and produces kickoff packs that require real verification evidence before marking work done.
 
-## Scope and risk in 0.4.0
+## Choose flow by scope and risk
 
 - One low-risk reversible change gets a short brief, one module and a compact kickoff pack. A complete initial restatement can also serve as the summary. Both formal approvals still apply.
 - Changes to shared interfaces, permissions or stored data need the standard plan. For a longer dependency chain, approve the plan together and issue each batch of packs as its inputs become available.
@@ -20,21 +20,21 @@ A pre-development planning skill plugin for DeepSeek Harness, built for wish-dri
 - Only `已验证通过` may be marked `已完成` (`[x]`), and only with recorded actual commands/operations, real output summaries, and evidence paths. A green build alone is not acceptance evidence; inconclusive runs are marked `受阻` with reasons.
 - Plain-language updates and explicit approvals: the skill explains goals, the requirement brief, and the plan in plain words and clearly lists what needs your confirmation (version, scope, non-goals, suggested order with rationale, shared conventions). During Step 1 restatement and regular plain-text open-ended elicitation it asks neutral open questions without recommended options; recommendations, reasons, and trade-offs are listed only when you explicitly say "I don't know" or ask for suggestions. Cross-session handoff summaries record versions, approval basis, verified items with evidence, and open questions.
 
-## New in v0.3.0: requirement revisions, an automatic verification runner, and contract entry checks
+## Requirement revisions, verification runner, and contract entry checks
 
-These three additions make multi-session work safer after a plan has already been approved. The skill writes Chinese marker strings in your plan files, so the exact identifiers below are intentionally kept verbatim.
+These three mechanisms make multi-session work safer after a plan has already been approved. The skill writes Chinese marker strings in your plan files, so the exact identifiers below are intentionally kept verbatim.
 
 1. **Requirement change diff table & regression tags after Gate 1**
    - If you change a confirmed requirement, section six (`修订差异对照`) of `01-需求确认稿.md` gains a diff row recording version, date, before → after change, reason, affected module IDs, and re-verification status (or `无` when unchanged).
    - Affected rows in `02-开发计划与进度.md` get a `【需回归验证：…】` tag (prefix `【需回归验证`) appended to their evidence cell — even if they were previously `已完成`. The tag is only removed after the original acceptance check actually re-runs and passes; a hand-written `已完成` row with an unresolved tag fails the consistency/health check.
 2. **Verification & anti-fake-green script: `preflight-verify.mjs`**
    - Requires Node.js 18.18+ with no external dependencies. The examples use the source tree layout. After installation, use the absolute script path in the kickoff pack and run from the target project root.
-   - For automated checks, column 4 declares its check in a fixed shape: `验证方式：…；验收命令：<executable command>；必交证据：…`. Both full-width `：` and ASCII `:` work after `验收命令`; the command stops at the next semicolon (`；` or `;`), `｜`, a `实测证据` / `【需回归验证` segment, or the end of the cell (so never put semicolons, `|` or `｜` inside the command itself, and do not pass `--test` yourself). Keep full-width `｜` between fields because ASCII `|` breaks the 7-column table. If `node` is not on PATH, write `"<node absolute path>" "<test file>"` — the runner launches it directly without a shell, so never prefix it with PowerShell `&`. Other compound commands run through the system shell (`cmd.exe` on Windows, not PowerShell), so avoid `&` there too.
+   - For automated checks, column 4 declares its check in a fixed shape: `验证方式：…；验收命令：<executable command>；必交证据：…`. Separate `验证方式`, `验收命令`, and `必交证据` with full-width `；` (both `：` and ASCII `:` work after `验收命令`, and the command stops at the next semicolon `；`/`;`, `｜`, a `实测证据`/`【需回归验证` segment, or the end of the cell). Use `｜` only to append evidence segments after the command — never to separate the first three fields, never use ASCII `|` inside the cell (it breaks the 7-column table), and do not pass `--test` yourself. If `node` is not on PATH, write `"<node absolute path>" "<test file>"` — the runner launches it directly without a shell, so never prefix it with PowerShell `&`. Other compound commands run through the system shell (`cmd.exe` on Windows, not PowerShell), so avoid `&` there too.
    - `verify` runs the check, writes the real output and internal exit code to `docs/preflight/evidence/<module>/verify.log`, and only on internal exit code 0 (TAP also requires `# fail 0`, `# cancelled 0` and `# pass ≥ 1`) marks the row `已完成`, checks `[x]`, clears `【需回归验证` tags, and appends `｜实测证据：…`. Example:
      ```text
      node skills/dev-kickoff/scripts/preflight-verify.mjs verify --file docs/preflight/02-开发计划与进度.md --module M1.1 --cwd .
      ```
-   - `check` inspects records by default in 0.4.0. Review the commands and their scripts before explicitly adding `--rerun`. The legacy `--no-rerun` flag remains available.
+   - `check` inspects records by default. Review the commands and their scripts before explicitly adding `--rerun`. The legacy `--no-rerun` flag remains available.
      ```text
      node skills/dev-kickoff/scripts/preflight-verify.mjs check --file docs/preflight/02-开发计划与进度.md --cwd .
      ```

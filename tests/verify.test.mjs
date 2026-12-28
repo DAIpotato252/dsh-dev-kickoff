@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { checkPlan, extractVerifyCommand, parseModuleRows, verifyModule } from '../skills/dev-kickoff/scripts/preflight-verify.mjs';
+import { checkPlan, extractEvidencePaths, extractVerifyCommand, main, parseModuleRows, verifyModule } from '../skills/dev-kickoff/scripts/preflight-verify.mjs';
 
 const pass = "import test from 'node:test'; test('passes', () => {});";
 const skip = "import test from 'node:test'; test.skip('skipped', () => {});";
@@ -238,4 +238,80 @@ test('最终检查要求真实勾选清单，常规交接仍接受旧格式记�
   const final = await checkPlan({ ...options, noRerun: true, requireComplete: true });
   assert.equal(final.ok, false);
   assert.match(final.failures[0].reason, /勾选清单/);
+});
+
+test('半角冒号与分号兼容解析验收命令、手工项与实测证据，半角竖线仍拒绝拆断表格', async (t) => {
+  assert.equal(extractVerifyCommand('验证方式: 测试; 验收命令: "C:/Program Files/nodejs/node.exe" "tests/a.test.mjs"; 必交证据: 日志'),
+    '"C:/Program Files/nodejs/node.exe" "tests/a.test.mjs"');
+  assert.equal(extractVerifyCommand('验证方式：测试; 验收命令:node a.mjs;必交证据：日志 ｜实测证据: 旧结果'), 'node a.mjs');
+  assert.equal(extractVerifyCommand('验收命令: node a.js 实测证据: node a.js → 退出码 0'), 'node a.js');
+  assert.equal(extractVerifyCommand('｜实测证据: 有人写了 验收命令: node b.js'), null);
+  assert.equal(extractVerifyCommand('验证方式: 手工输入; 必交证据: 截图'), null);
+
+  const { run, options, plan, save } = fixture(t, true);
+  const manualLog = join(options.cwd, 'manual-evidence.txt');
+  writeFileSync(manualLog, '手工操作真实记录');
+  assert.deepEqual(extractEvidencePaths('验证方式: 手工; 必交证据: 日志 ｜实测证据: 输入 → 结果（' + manualLog + '）'), [manualLog]);
+
+  assert.ok((await run(pass)).ok);
+  save(plan()
+    .replace('验证方式：测试；', '验证方式: 测试; ')
+    .replace('验收命令：', '验收命令: ')
+    .replace('；必交证据：', '; 必交证据: ')
+    .replace('｜实测证据：', '｜实测证据: ')
+    .replace('M1.10 | 其他 | 标准 | 手工检查 | 无 | 会话02 | 未开始',
+      'M1.10 | 其他 | 标准 | 验证方式: 手工输入; 必交证据: 日志 ｜实测证据: 输入 → 结果（' + manualLog + '） | 无 | 会话02 | 已完成')
+    .replace('- [ ] M1.10', '- [x] M1.10'));
+
+  const checked = await checkPlan({ ...options, noRerun: true });
+  assert.equal(checked.ok, true, JSON.stringify(checked.failures));
+  assert.deepEqual(checked.manual, ['M1.10']);
+  assert.equal(checked.planStatus, '未标明');
+
+  // 重复验证时清理旧的半角冒号实测证据段，不产生重复段落，也不动另一行手工证据。
+  assert.ok((await run(pass)).ok);
+  const afterRows = parseModuleRows(plan());
+  assert.equal(afterRows.find((r) => r.moduleId === 'M1.1').evidence.match(/实测证据/g).length, 1);
+  assert.equal(afterRows.find((r) => r.moduleId === 'M1.10').status, '已完成');
+  assert.ok(afterRows.find((r) => r.moduleId === 'M1.10').evidence.includes('｜实测证据: 输入 → 结果（' + manualLog + '）'));
+
+  // 负控：半角竖线会拆断 Markdown 7 列结构，必须明确报错而不是截断命令蒙混通过。
+  save(plan().replace('｜实测证据:', ' | 实测证据:'));
+  const broken = await checkPlan({ ...options, noRerun: true });
+  assert.equal(broken.ok, false);
+  assert.match(broken.failures.map((f) => f.reason).join('\n'), /应有 7 列/);
+});
+
+test('CLI check 通过文案明确区分只读核对与实际重跑，并显示当前计划状态', async (t) => {
+  const { run, options, plan, save } = fixture(t, true);
+  assert.ok((await run(pass)).ok);
+
+  const callMain = async (args) => {
+    const out = [];
+    const err = [];
+    const originalLog = console.log;
+    const originalError = console.error;
+    console.log = (...parts) => out.push(parts.join(' '));
+    console.error = (...parts) => err.push(parts.join(' '));
+    try {
+      const code = await main(args);
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    } finally {
+      console.log = originalLog;
+      console.error = originalError;
+    }
+  };
+
+  save('> 版本：v1\n> 状态：待确认\n' + plan());
+  const draftCheck = await callMain(['check', '--file', options.file, '--cwd', options.cwd, '--expect-version', 'v1']);
+  assert.equal(draftCheck.code, 0, draftCheck.err);
+  assert.match(draftCheck.out, /仅查记录/);
+  assert.match(draftCheck.out, /未重跑验收，不代表功能已通过/);
+  assert.match(draftCheck.out, /当前计划状态：待确认/);
+
+  save(plan().replace('> 状态：待确认', '> 状态：已确认'));
+  const rerunCheck = await callMain(['check', '--file', options.file, '--cwd', options.cwd, '--expect-version', 'v1', '--in-process', '--rerun']);
+  assert.equal(rerunCheck.code, 0, rerunCheck.err);
+  assert.match(rerunCheck.out, /实际重跑 M1\.1/);
+  assert.doesNotMatch(rerunCheck.out, /不代表功能已通过/);
 });

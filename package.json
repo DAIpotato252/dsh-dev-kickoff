@@ -1,6 +1,6 @@
 {
   "name": "dev-kickoff",
-  "version": "0.4.1",
+  "version": "0.4.3",
   "description": "开发前置规划工具，支持通用提示词、Agent Skill、MCP 和 DSH。按改动范围选择流程，检查并行冲突并记录验收证据。",
   "type": "module",
   "main": "./index.js",
@@ -27,12 +27,6 @@
     "planning",
     "multi-session"
   ],
-  "scripts": {
-    "test": "node --test",
-    "test:consistency": "node scripts/check-skill-consistency.mjs",
-    "build:portable": "node scripts/build-portable.mjs",
-    "build": "npm run build:portable && npm pack --ignore-scripts --pack-destination dist"
-  },
   "engines": {
     "dsh": "^0.3.0-rc.5 || ^0.4.0-rc.1"
   },
@@ -61,5 +55,11 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:consistency": "node scripts/check-skill-consistency.mjs",
+    "build:portable": "node scripts/build-portable.mjs",
+    "build": "npm run build:portable && npm pack --ignore-scripts --pack-destination dist"
   }
 }

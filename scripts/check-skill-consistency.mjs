@@ -11,6 +11,7 @@ export async function checkSkillConsistency(root = repo) {
   const dir = `skills/${pkg.name}`;
   const cli = `${dir}/scripts/preflight-verify.mjs`;
   const patch = read(pkg.dsh.bundle.patch);
+  assert.ok(read(cli).includes('不代表功能已通过'), '验收脚本只读 check 未提示不代表功能已通过');
   const patchName = /^\s*name:\s*['"]?([^'"\s]+)['"]?\s*$/m.exec(patch)?.[1];
   assert.equal(patchName, pkg.name, 'Cordis 补丁的 name 与包名不一致');
 
@@ -53,6 +54,8 @@ export async function checkSkillConsistency(root = repo) {
   const headings = Array.from(skill.content.matchAll(/`(## \d+\. [^`\r\n]+)`/g), (match) => match[1]);
   assert.equal(headings.length, 8, 'SKILL.md 应列明启动包的 8 个二级标题');
   assert.deepEqual(session.match(/^## .+$/gm), headings, '启动包章节与 SKILL.md 不一致');
+  assert.doesNotMatch(session, /PowerShell 中用\s*&/, '启动包模板不应教 PowerShell & 语法（验收命令由脚本直接启动或 cmd.exe 执行）');
+  assert.ok(session.includes('cmd.exe') && session.includes('node.exe 绝对路径'), '启动包模板须说明 cmd.exe 执行环境与 node.exe 绝对路径写法');
 
   // 让验收脚本直接解析模板，避免为检查器复制一份解析规则。
   const { parseModuleRows, extractVerifyCommand } = await import(pathToFileURL(join(root, cli)));
@@ -71,9 +74,13 @@ export async function checkSkillConsistency(root = repo) {
     docs.push(meta.detail);
   }
   for (const file of docs) {
-    const commands = Array.from(read(file).matchAll(/\bpreflight-verify\.mjs["']?\s+(verify|check)\b/g), (match) => match[1]);
+    const text = read(file);
+    const commands = Array.from(text.matchAll(/\bpreflight-verify\.mjs["']?\s+(verify|check)\b/g), (match) => match[1]);
     for (const command of ['verify', 'check']) {
       assert.ok(commands.includes(command), `${file} 缺少正确的 ${command} 命令示例`);
+    }
+    for (const match of text.matchAll(/releases\/download\/(v[0-9][^/\s)]*)\/([^)\s]+)/g)) {
+      assert.equal(match[1], 'v' + pkg.version, `${file} 下载链接版本 ${match[1]} 与 package.json 版本 ${pkg.version} 不一致`);
     }
   }
 }

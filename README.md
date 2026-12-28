@@ -16,14 +16,14 @@
 
 四种入口共用同一套规则。**通常只需要一种**。没有插件功能的聊天模型也可以用纯文本，能否读写文件、调用工具或执行测试取决于客户端。
 
-| 使用环境 | v0.4.1 下载 | 第一步 |
+| 使用环境 | v0.4.3 下载 | 第一步 |
 | --- | --- | --- |
 | 普通聊天、网页或手机 | [纯文本](./prompts/dev-kickoff.txt) | 复制全文，加上项目描述，无需安装 |
-| 识别 `SKILL.md` 的编程助手 | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-skill-0.4.1.zip) | 导入 ZIP 或把解压出的 `dev-kickoff/` 整个目录放进技能目录 |
-| 可启动本地 MCP 服务的客户端 | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-mcp-0.4.1.zip) | 在 `dev-kickoff-mcp/` 中运行 `node server.mjs --config`，按输出配置客户端 |
-| 使用 DeepSeek Harness | [DSH 适配包 · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-0.4.1.tgz) | 从插件管理页导入并启用，然后在会话中输入 `/dev-kickoff`（或说「加载 `dev-kickoff` 技能」） |
+| 识别 `SKILL.md` 的编程助手 | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-skill-0.4.3.zip) | 导入 ZIP 或把解压出的 `dev-kickoff/` 整个目录放进技能目录 |
+| 可启动本地 MCP 服务的客户端 | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-mcp-0.4.3.zip) | 在 `dev-kickoff-mcp/` 中运行 `node server.mjs --config`，按输出配置客户端 |
+| 使用 DeepSeek Harness | [DSH 适配包 · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-0.4.3.tgz) | 从插件管理页导入并启用，然后在会话中输入 `/dev-kickoff`（或说「加载 `dev-kickoff` 技能」） |
 
-[下载通用合集（纯文本、Skill、MCP）](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-universal-0.4.1.zip) · [通用版使用说明](./通用版使用说明.md) · [DSH 使用说明](./使用说明.md) · [版本记录](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
+[下载通用合集（纯文本、Skill、MCP）](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-universal-0.4.3.zip) · [通用版使用说明](./通用版使用说明.md) · [DSH 使用说明](./使用说明.md) · [版本记录](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
 
 MCP 服务只提供规划提示和并行冲突检查。它不扫描项目、不改文件，也不执行验收命令。需要本地验收脚本时，选 Skill 或 DSH 适配包。
 
@@ -68,10 +68,11 @@ node skills/dev-kickoff/scripts/preflight-verify.mjs verify --file "docs/preflig
 node skills/dev-kickoff/scripts/preflight-verify.mjs check --file "docs/preflight/02-开发计划与进度.md" --expect-version v1 --require-complete --rerun --cwd .
 ```
 
-普通 `check` 通过只说明记录一致。影响范围清楚时，可以用 `check` 加 `--rerun --affected M1.1 --cwd .` 复测受影响的已完成项。合并后还需做联调，手工项须另外核实截图或日志。无法验证时保留标记为 `受阻`。
+普通 `check` 通过只说明记录和证据格式一致（未重跑验收命令，不代表功能已通过，输出也会直接写明这一点和当前计划状态）。影响范围清楚时，可以用 `check` 加 `--rerun --affected M1.1 --cwd .` 复测受影响的已完成项。合并后还需做联调，手工项须另外核实截图或日志。无法验证时保留标记为 `受阻`。
 
 ### 版本与升级
 
+- **v0.4.3** 统一源码标签、Release 压缩包与 npm 包同源发布（跳过已撤回的 v0.4.2）。只读 `check` 通过提示明确说明「未重跑验收、不代表功能已通过」并显示计划状态；验收字段解析兼容半角冒号 `:` 与分号 `;`（表格分段仍用全角竖线 `｜`）；启动包与计划模板不再建议 PowerShell `&` 语法，要求核实 PATH 是否有 `node`、不在 PATH 时写解释器绝对路径。同时一致性检查新增下载链接版本核对。
 - **v0.4.1** 放宽 DSH 版本兼容声明为 `^0.3.0-rc.5 || ^0.4.0-rc.1`，支持 DSH 0.4 直接安装；规划与验收规则同 v0.4.0。
 - **v0.4.0** 统一使用 `dev-kickoff`。通用版和 DSH 适配版分包发布。旧用户先停用 `dsh-dev-kickoff`，再装新包，保留原项目的 `docs/preflight/`，更新旧启动包内的技能路径。`check` 改为默认只读，需要复跑时显式加 `--rerun`。
 - **[v0.3.1](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/tag/v0.3.1)** 保留旧名称和 DSH 安装方式，修复验收证据检查，补齐测试。继续使用旧包时请看对应版本的说明。
@@ -107,14 +108,14 @@ The assistant restates your goal in plain language and waits for you to correct 
 
 All four entry points share the same rules. **You usually only need one.** Plain text also works with chat models that have no plugin support; whether files can be read or written, tools called, or tests run depends on your client.
 
-| Environment | v0.4.1 download | First step |
+| Environment | v0.4.3 download | First step |
 | --- | --- | --- |
 | Plain chat, web, or mobile | [Plain text](./prompts/dev-kickoff.txt) | Copy the full text, append your project description, no installation needed |
-| Coding assistant that recognizes `SKILL.md` | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-skill-0.4.1.zip) | Import the ZIP, or place the extracted `dev-kickoff/` directory into your skills directory |
-| Client that can run a local MCP server | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-mcp-0.4.1.zip) | Run `node server.mjs --config` inside `dev-kickoff-mcp/` and configure your client from its output |
-| DeepSeek Harness | [DSH bundle · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-0.4.1.tgz) | Import and enable from the plugin management page, then type `/dev-kickoff` in a session (or ask to load the `dev-kickoff` skill) |
+| Coding assistant that recognizes `SKILL.md` | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-skill-0.4.3.zip) | Import the ZIP, or place the extracted `dev-kickoff/` directory into your skills directory |
+| Client that can run a local MCP server | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-mcp-0.4.3.zip) | Run `node server.mjs --config` inside `dev-kickoff-mcp/` and configure your client from its output |
+| DeepSeek Harness | [DSH bundle · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-0.4.3.tgz) | Import and enable from the plugin management page, then type `/dev-kickoff` in a session (or ask to load the `dev-kickoff` skill) |
 
-[Download the universal bundle (plain text, Skill, MCP)](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-universal-0.4.1.zip) · [Universal guide (Chinese)](./通用版使用说明.md) · [DSH guide (Chinese)](./使用说明.md) · [Releases](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
+[Download the universal bundle (plain text, Skill, MCP)](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.3/dev-kickoff-universal-0.4.3.zip) · [Universal guide (Chinese)](./通用版使用说明.md) · [DSH guide (Chinese)](./使用说明.md) · [Releases](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
 
 The MCP server only provides planning prompts and parallel-work conflict checks. It does not scan your project, modify files, or run acceptance commands. Choose the Skill or DSH bundle if you need local verification scripts.
 
@@ -159,10 +160,11 @@ node skills/dev-kickoff/scripts/preflight-verify.mjs verify --file "docs/preflig
 node skills/dev-kickoff/scripts/preflight-verify.mjs check --file "docs/preflight/02-开发计划与进度.md" --expect-version v1 --require-complete --rerun --cwd .
 ```
 
-Passing a plain `check` only means the records are consistent. When the blast radius is clear, you can use `check` with `--rerun --affected M1.1 --cwd .` to retest named completed items. End-to-end integration after merging is still needed, and manual items require separate verification against screenshots or logs. If something cannot be verified, leave it marked `受阻` (blocked).
+Passing a plain `check` only means the records and evidence format are consistent — acceptance commands are not rerun, so it does not prove feature correctness (the output states this explicitly along with the current plan status). When the blast radius is clear, you can use `check` with `--rerun --affected M1.1 --cwd .` to retest named completed items. End-to-end integration after merging is still needed, and manual items require separate verification against screenshots or logs. If something cannot be verified, leave it marked `受阻` (blocked).
 
 ### Versions and upgrades
 
+- **v0.4.3** Aligns source tag, Release archives, and the npm package from the exact same commit (skipping the withdrawn v0.4.2). Read-only `check` output now states that acceptance was not rerun and does not prove feature correctness, along with the plan status; command/evidence field parsing accepts ASCII `:` and `;` (table segments still use full-width `｜`); kickoff and plan templates no longer suggest PowerShell `&` syntax and instruct checking `node` on PATH or using an absolute interpreter path. Consistency checks now also verify download link versions.
 - **v0.4.1** widens the declared DSH compatibility range to `^0.3.0-rc.5 || ^0.4.0-rc.1` so DSH 0.4 can install it directly; planning and acceptance rules are unchanged from v0.4.0.
 - **v0.4.0** standardizes on the name `dev-kickoff` and publishes universal and DSH bundles separately. Existing users should disable `dsh-dev-kickoff` first, then install the new package, keep their project's `docs/preflight/`, and update skill paths inside old kickoff packs. `check` is now read-only by default; add `--rerun` explicitly when you want reruns.
 - **[v0.3.1](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/tag/v0.3.1)** keeps the old package name and DSH install method, fixes acceptance-evidence checks, and restores the test suite. If you continue using the legacy package, refer to that version's notes.

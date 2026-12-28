@@ -53,3 +53,18 @@ test('发现英文详情页沿用失效的子命令', async (t) => {
   const root = changedFixture(t, 'docs/DETAIL.md', /\bcheck\b/g, 'old-check-command');
   await assert.rejects(checkSkillConsistency(root), /DETAIL\.md.*check/);
 });
+
+test('发现启动包模板回退到 PowerShell & 语法提示', async (t) => {
+  const root = changedFixture(t, `${skill}/templates/session-prompt-template.md`, '一律不加 PowerShell 的 & 前缀', 'PowerShell 中用 & 调用');
+  await assert.rejects(checkSkillConsistency(root), /PowerShell & 语法/);
+});
+
+test('发现 README 下载链接版本落后于 package.json', async (t) => {
+  const root = changedFixture(t, 'README.md', /releases\/download\/v0\.4\.3\//g, 'releases/download/v0.4.1/');
+  await assert.rejects(checkSkillConsistency(root), /下载链接版本 v0\.4\.1/);
+});
+
+test('发现只读 check 丢失不代表功能已通过的提示', async (t) => {
+  const root = changedFixture(t, `${skill}/scripts/preflight-verify.mjs`, /不代表功能已通过/g, '未重跑');
+  await assert.rejects(checkSkillConsistency(root), /不代表功能已通过/);
+});

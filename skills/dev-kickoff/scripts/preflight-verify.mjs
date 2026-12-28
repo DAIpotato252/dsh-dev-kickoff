@@ -12,9 +12,9 @@ const USAGE = [
   '  check  --file <进度文件> [--rerun [--affected M1.1,M1.2] | --no-rerun] [--require-complete]',
   '通用参数：--expect-version <计划版本>  --cwd <项目目录>  --timeout <毫秒，默认 120000>  --in-process  --help',
   'verify 仅用于进行中或已完成模块，同一份进度文件一次只允许一个 verify。--cmd 必须与计划相同。',
-  'check 默认仅检查表格和证据。--rerun 明确要求执行已完成模块的自动化命令，手工项需另行复核。',
+  'check 默认仅核对记录与证据格式，不执行命令、不代表功能已通过。--rerun 明确要求重跑已完成模块的自动化命令，手工项需另行复核。',
   '局部复测加 --affected 指定变更模块及其下游。最终验收用 --require-complete --rerun。',
-  '--in-process 仅支持 node <单个测试文件.js/.mjs/.cjs>。',
+  '--in-process 仅支持 node <单个测试文件.js/.mjs/.cjs>（node 可为绝对路径）。',
 ].join('\n');
 
 const STATUSES = new Set(['未开始', '进行中', '已完成', '受阻']);
@@ -97,12 +97,13 @@ export function parseModuleRows(markdown) {
 }
 
 export function extractVerifyCommand(evidenceCellText) {
-  const prefix = '验收命令：';
-  const definition = evidenceCellText.split(/｜|【需回归验证/, 1)[0];
-  const start = definition.indexOf(prefix);
-  if (start === -1) return null;
-  const rest = definition.slice(start + prefix.length);
-  const end = rest.indexOf('；');
+  const prefix = /验收命令[：:]\s*/;
+  // 单元格内分段符只用全角竖线（半角 | 会拆断 Markdown 表格）；字段冒号兼容半角。
+  const definition = evidenceCellText.split(/[｜]|【需回归验证|实测证据\s*[：:]|最近验证未通过\s*[：:]/, 1)[0];
+  const match = prefix.exec(definition);
+  if (!match) return null;
+  const rest = definition.slice(match.index + match[0].length);
+  const end = rest.search(/[;；]/);
   let command = (end === -1 ? rest : rest.slice(0, end)).trim();
   if (command.startsWith('`') && command.endsWith('`') && command.length >= 2) {
     command = command.slice(1, -1).trim();
@@ -112,7 +113,7 @@ export function extractVerifyCommand(evidenceCellText) {
 
 export function extractEvidencePaths(evidenceCellText) {
   const paths = [];
-  for (const segment of evidenceCellText.matchAll(/｜实测证据：([^｜]*)/g)) {
+  for (const segment of evidenceCellText.matchAll(/实测证据\s*[：:]\s*([^｜\r\n]*)/g)) {
     // 匹配外层括号，兼容诸如「项目（新版）/verify.log」的实际路径。
     let depth = 0;
     let start;
@@ -159,7 +160,7 @@ function completedFailure(plan, row) {
   if (row.status !== '已完成') return '状态为' + row.status;
   if (plan.hasChecklist && !plan.checklist.get(row.moduleId)?.checked) return '已完成但未勾选';
   if (row.evidence.includes('【需回归验证')) return '存在未消除的回归标记';
-  if (!row.evidence.includes('｜实测证据：')) return '缺少实测证据段';
+  if (!/实测证据\s*[：:]/.test(row.evidence)) return '缺少实测证据段';
   const paths = extractEvidencePaths(row.evidence);
   if (!paths.length) return '实测证据段没有绝对日志路径';
   for (const file of paths) {
@@ -321,7 +322,7 @@ function updatePlan(plan, row, { ok, command, logPath, exitCode, newline }) {
   const cells = [...row.cells];
   // 失败日志会覆盖同一路径的旧成功日志，不能再让进度表引用它作为成功凭据。
   // 回归标记可能被追加在任一证据段之后，失败时必须保留。
-  let evidence = cells[3].replace(/｜(?:实测证据|最近验证未通过)：.*?(?=｜|【需回归验证|$)/g, '').trimEnd();
+  let evidence = cells[3].replace(/(^|\s*)[｜]\s*(?:实测证据|最近验证未通过)\s*[：:].*?(?=\s*[｜]|【需回归验证|$)/g, '$1').trimEnd();
   if (ok) {
     evidence = evidence.replace(/【需回归验证：[^】]*】/g, '').trimEnd();
     evidence += ' ｜实测证据：' + command + ' → 退出码 0（' + logPath + '）';
@@ -526,7 +527,7 @@ async function checkSnapshot(settings, file) {
     if (selected && !selected.has(row.moduleId)) continue;
     const command = extractVerifyCommand(row.evidence);
     if (command) reruns.push({ moduleId: row.moduleId, command });
-    else if (/^验证方式：\s*手工/.test(row.evidence)) manual.push(row.moduleId);
+    else if (/^验证方式\s*[：:]\s*手工/.test(row.evidence)) manual.push(row.moduleId);
     else if (!settings.noRerun || settings.requireComplete) failures.push({ moduleId: row.moduleId, reason: '缺少验收命令，手工项请明确写“验证方式：手工…”' });
   }
   if (failures.length) return { ok: false, checkedCount: rows.length, failures };
@@ -545,7 +546,7 @@ async function checkSnapshot(settings, file) {
     }
   }
   if (lockedByWriter() || readFileSync(file, 'utf8') !== markdown) return busy();
-  return { ok: failures.length === 0, checkedCount: rows.length, failures, totalCount: plan.rows.length, rerunIds, manual };
+  return { ok: failures.length === 0, checkedCount: rows.length, failures, totalCount: plan.rows.length, rerunIds, manual, planStatus: plan.header.status || '未标明' };
 }
 
 export async function main(argv) {
@@ -602,8 +603,11 @@ export async function main(argv) {
     }
     const result = await checkPlan(options);
     if (result.ok) {
-      const summary = options.rerun ? '实际重跑 ' + (result.rerunIds.join(', ') || '0 项') : '仅查记录，未重跑';
-      console.log(`check 通过（${summary}）：已完成 ${result.checkedCount}/${result.totalCount} 个模块。`);
+      if (options.rerun) {
+        console.log(`check 通过（实际重跑 ${result.rerunIds.join(', ') || '0 项'}）：已完成 ${result.checkedCount}/${result.totalCount} 个模块。`);
+      } else {
+        console.log(`check 通过（仅查记录与证据格式，未重跑验收，不代表功能已通过；当前计划状态：${result.planStatus ?? '未标明'}）：已完成 ${result.checkedCount}/${result.totalCount} 个模块。`);
+      }
       if (result.manual.length) console.log('手工项需另行复核：' + result.manual.join(', '));
     }
     else for (const failure of result.failures) console.error(`${failure.moduleId}：${failure.reason}`);

@@ -81,6 +81,7 @@ test('verify 写入实测证据，check 默认为只读，显式重跑保留原�
 
   run(0, 'check', '--file', file, '--no-rerun');
   assert.match(run(0, 'check', '--file', file).stdout, /仅查记录/);
+  assert.match(run(0, 'check', '--file', file).stdout, /未重跑验收，不代表功能已通过/);
   assert.equal(readFileSync(calls, 'utf8'), 'x');
   assert.match(run(1, 'check', '--file', file, '--rerun').stderr, /M1\.1/);
   assert.equal(readFileSync(calls, 'utf8'), 'xx');

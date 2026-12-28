@@ -12,14 +12,14 @@ The assistant restates your goal in plain language and waits for you to correct 
 
 All four entry points share the same rules. **You usually only need one.** Plain text also works with chat models that have no plugin support; whether files can be read or written, tools called, or tests run depends on your client.
 
-| Environment | v0.4.2 download | First step |
+| Environment | v0.4.1 download | First step |
 | --- | --- | --- |
 | Plain chat, web, or mobile | [Plain text](./prompts/dev-kickoff.txt) | Copy the full text, append your project description, no installation needed |
-| Coding assistant that recognizes `SKILL.md` | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.2/dev-kickoff-skill-0.4.2.zip) | Import the ZIP, or place the extracted `dev-kickoff/` directory into your skills directory |
-| Client that can run a local MCP server | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.2/dev-kickoff-mcp-0.4.2.zip) | Run `node server.mjs --config` inside `dev-kickoff-mcp/` and configure your client from its output |
-| DeepSeek Harness | [DSH bundle · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.2/dev-kickoff-0.4.2.tgz) | Import and enable from the plugin management page, then type `/dev-kickoff` in a session (or ask to load the `dev-kickoff` skill) |
+| Coding assistant that recognizes `SKILL.md` | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-skill-0.4.1.zip) | Import the ZIP, or place the extracted `dev-kickoff/` directory into your skills directory |
+| Client that can run a local MCP server | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-mcp-0.4.1.zip) | Run `node server.mjs --config` inside `dev-kickoff-mcp/` and configure your client from its output |
+| DeepSeek Harness | [DSH bundle · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-0.4.1.tgz) | Import and enable from the plugin management page, then type `/dev-kickoff` in a session (or ask to load the `dev-kickoff` skill) |
 
-[Download the universal bundle (plain text, Skill, MCP)](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.2/dev-kickoff-universal-0.4.2.zip) · [Universal guide (Chinese)](./通用版使用说明.md) · [DSH guide (Chinese)](./使用说明.md) · [Releases](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
+[Download the universal bundle (plain text, Skill, MCP)](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-universal-0.4.1.zip) · [Universal guide (Chinese)](./通用版使用说明.md) · [DSH guide (Chinese)](./使用说明.md) · [Releases](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
 
 The MCP server only provides planning prompts and parallel-work conflict checks. It does not scan your project, modify files, or run acceptance commands. Choose the Skill or DSH bundle if you need local verification scripts.
 
@@ -68,7 +68,6 @@ Passing a plain `check` only means the records are consistent. When the blast ra
 
 ## Versions and upgrades
 
-- **v0.4.2** changes the license of new releases from MIT to [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE). Releases v0.4.1 and earlier remain under MIT. Planning and acceptance rules are unchanged from v0.4.1.
 - **v0.4.1** widens the declared DSH compatibility range to `^0.3.0-rc.5 || ^0.4.0-rc.1` so DSH 0.4 can install it directly; planning and acceptance rules are unchanged from v0.4.0.
 - **v0.4.0** standardizes on the name `dev-kickoff` and publishes universal and DSH bundles separately. Existing users should disable `dsh-dev-kickoff` first, then install the new package, keep their project's `docs/preflight/`, and update skill paths inside old kickoff packs. `check` is now read-only by default; add `--rerun` explicitly when you want reruns.
 - **[v0.3.1](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/tag/v0.3.1)** keeps the old package name and DSH install method, fixes acceptance-evidence checks, and restores the test suite. If you continue using the legacy package, refer to that version's notes.
@@ -86,6 +85,4 @@ python scripts/archive.py
 
 Shared rules live in [SKILL.md](./skills/dev-kickoff/SKILL.md), and the plain-text prompt is generated from it during the build. DSH-specific interaction is loaded by the bundle entry point. Distribution artifacts are written to `dist/`.
 
-## License
-
-[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE), applied to releases **v0.4.2 and later** (earlier releases remain under MIT). `NC` means No Capture / No Claude, **not** NonCommercial: everyone except Anthropic, PBC and its Excluded Parties may use, copy, modify, distribute, and even sell the work under MIT-style terms. Anthropic and its Excluded Parties are granted no rights under this license. Because this is a custom license rather than a standard SPDX license identifier, `package.json` declares `"license": "SEE LICENSE IN LICENSE"`, and GitHub displays it as `Other`.
+[MIT License](./LICENSE)

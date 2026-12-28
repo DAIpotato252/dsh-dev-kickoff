@@ -12,14 +12,14 @@
 
 四种入口共用同一套规则。**通常只需要一种**。没有插件功能的聊天模型也可以用纯文本，能否读写文件、调用工具或执行测试取决于客户端。
 
-| 使用环境 | v0.4.0 下载 | 第一步 |
+| 使用环境 | v0.4.1 下载 | 第一步 |
 | --- | --- | --- |
 | 普通聊天、网页或手机 | [纯文本](./prompts/dev-kickoff.txt) | 复制全文，加上项目描述，无需安装 |
-| 识别 `SKILL.md` 的编程助手 | [Agent Skill · ZIP](https://github.com/DAIpotato252/dev-kickoff/releases/download/v0.4.0/dev-kickoff-skill-0.4.0.zip) | 导入 ZIP 或把解压出的 `dev-kickoff/` 整个目录放进技能目录 |
-| 可启动本地 MCP 服务的客户端 | [MCP · ZIP](https://github.com/DAIpotato252/dev-kickoff/releases/download/v0.4.0/dev-kickoff-mcp-0.4.0.zip) | 在 `dev-kickoff-mcp/` 中运行 `node server.mjs --config`，按输出配置客户端 |
-| 使用 DeepSeek Harness | [DSH 适配包 · TGZ](https://github.com/DAIpotato252/dev-kickoff/releases/download/v0.4.0/dev-kickoff-0.4.0.tgz) | 从插件管理页导入并启用，调用 `dev-kickoff` |
+| 识别 `SKILL.md` 的编程助手 | [Agent Skill · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-skill-0.4.1.zip) | 导入 ZIP 或把解压出的 `dev-kickoff/` 整个目录放进技能目录 |
+| 可启动本地 MCP 服务的客户端 | [MCP · ZIP](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-mcp-0.4.1.zip) | 在 `dev-kickoff-mcp/` 中运行 `node server.mjs --config`，按输出配置客户端 |
+| 使用 DeepSeek Harness | [DSH 适配包 · TGZ](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-0.4.1.tgz) | 从插件管理页导入并启用，调用 `dev-kickoff` |
 
-[下载通用合集（纯文本、Skill、MCP）](https://github.com/DAIpotato252/dev-kickoff/releases/download/v0.4.0/dev-kickoff-universal-0.4.0.zip) · [通用版使用说明](./通用版使用说明.md) · [DSH 使用说明](./使用说明.md) · [版本记录](https://github.com/DAIpotato252/dev-kickoff/releases)
+[下载通用合集（纯文本、Skill、MCP）](https://github.com/DAIpotato252/dsh-dev-kickoff/releases/download/v0.4.1/dev-kickoff-universal-0.4.1.zip) · [通用版使用说明](./通用版使用说明.md) · [DSH 使用说明](./使用说明.md) · [版本记录](https://github.com/DAIpotato252/dsh-dev-kickoff/releases)
 
 MCP 服务只提供规划提示和并行冲突检查。它不扫描项目、不改文件，也不执行验收命令。需要本地验收脚本时，选 Skill 或 DSH 适配包。
 
@@ -68,6 +68,7 @@ node skills/dev-kickoff/scripts/preflight-verify.mjs check --file "docs/prefligh
 
 ## 版本与升级
 
+- **v0.4.1** 放宽 DSH 版本兼容声明为 `^0.3.0-rc.5 || ^0.4.0-rc.1`，支持 DSH 0.4 直接安装；规划与验收规则同 v0.4.0。
 - **v0.4.0** 统一使用 `dev-kickoff`。通用版和 DSH 适配版分包发布。旧用户先停用 `dsh-dev-kickoff`，再装新包，保留原项目的 `docs/preflight/`，更新旧启动包内的技能路径。`check` 改为默认只读，需要复跑时显式加 `--rerun`。
 - **[v0.3.1](https://github.com/DAIpotato252/dev-kickoff/releases/tag/v0.3.1)** 保留旧名称和 DSH 安装方式，修复验收证据检查，补齐测试。继续使用旧包时请看对应版本的说明。
 

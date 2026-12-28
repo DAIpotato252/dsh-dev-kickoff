@@ -66,3 +66,7 @@ The skill content and bundled templates are written in Chinese and work with Chi
 ## Privacy and network behavior
 
 This plugin is a pure local skill provider. It reads only its packaged `skills/dev-kickoff/SKILL.md` and registers it on the DSH skill registry (`ctx.skills.registerProvider`). It makes no network requests and collects no data. All planning documents stay in your chosen target project directory.
+
+## License
+
+Releases **v0.4.2 and later** are licensed under the **MIT + NO CLAUDE License (MITNC-1.0)** (`LICENSE` file inside this package; earlier releases v0.4.1 and before remain under MIT). `NC` means No Capture / No Claude, **not** NonCommercial: individuals and companies (other than Anthropic, PBC and its Excluded Parties defined in `LICENSE`) keep MIT-style permission to use, copy, modify, distribute, and even sell the work. Anthropic, PBC and its Excluded Parties are granted no rights to copy, scrape, train on, evaluate, or otherwise use the work.

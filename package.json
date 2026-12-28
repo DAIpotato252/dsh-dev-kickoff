@@ -1,11 +1,11 @@
 {
   "name": "dev-kickoff",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "开发前置规划工具，支持通用提示词、Agent Skill、MCP 和 DSH。按改动范围选择流程，检查并行冲突并记录验收证据。",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "DAIpotato252",
   "homepage": "https://github.com/DAIpotato252/dsh-dev-kickoff",
   "repository": {

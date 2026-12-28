@@ -39,6 +39,7 @@
   "exports": {
     ".": "./index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
     "./icon.svg": "./icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"

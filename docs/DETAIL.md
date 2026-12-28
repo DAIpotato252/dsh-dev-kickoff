@@ -29,7 +29,7 @@ These three additions make multi-session work safer after a plan has already bee
    - Affected rows in `02-开发计划与进度.md` get a `【需回归验证：…】` tag (prefix `【需回归验证`) appended to their evidence cell — even if they were previously `已完成`. The tag is only removed after the original acceptance check actually re-runs and passes; a hand-written `已完成` row with an unresolved tag fails the consistency/health check.
 2. **Verification & anti-fake-green script: `preflight-verify.mjs`**
    - Requires Node.js 18.18+ with no external dependencies. The examples use the source tree layout. After installation, use the absolute script path in the kickoff pack and run from the target project root.
-   - For automated checks, column 4 declares its check in a fixed shape: `验证方式：…；验收命令：<executable command>；必交证据：…`. The runner reads from the `验收命令：` prefix up to the next full-width semicolon `；` or the end of the cell (so never put `；` or `|` inside the command itself, and do not pass `--test` yourself).
+   - For automated checks, column 4 declares its check in a fixed shape: `验证方式：…；验收命令：<executable command>；必交证据：…`. The runner reads from the `验收命令：` prefix up to the next full-width semicolon `；` or the end of the cell (so never put `；`, `|` or `｜` inside the command itself, and do not pass `--test` yourself).
    - `verify` runs the check, writes the real output and internal exit code to `docs/preflight/evidence/<module>/verify.log`, and only on internal exit code 0 (TAP also requires `# fail 0`, `# cancelled 0` and `# pass ≥ 1`) marks the row `已完成`, checks `[x]`, clears `【需回归验证` tags, and appends `｜实测证据：…`. Example:
      ```text
      node skills/dev-kickoff/scripts/preflight-verify.mjs verify --file docs/preflight/02-开发计划与进度.md --module M1.1 --cwd .
@@ -38,7 +38,7 @@ These three additions make multi-session work safer after a plan has already bee
      ```text
      node skills/dev-kickoff/scripts/preflight-verify.mjs check --file docs/preflight/02-开发计划与进度.md --cwd .
      ```
-     It checks the module table and checklist for inconsistencies. Each `已完成` row must reference a non-empty evidence file by absolute path, have no unresolved regression tags, and pass the rerun unless skipped. A failed check exits with **1** and lists the reasons. Success returns **0**.
+     It checks the module table and checklist for inconsistencies. Each `已完成` row must reference a non-empty evidence file by absolute path, have no unresolved regression tags, and, when `--rerun` is passed, pass the rerun. A failed check exits with **1** and lists the reasons. Success returns **0**.
    - Use `--expect-version v1` to reject stale packs. Use `--rerun --affected M1.1` for the named module and completed downstream modules. At delivery, `--require-complete --rerun` requires every row to be complete and checked, reruns automated checks, and lists manual steps for separate review. The optional `parallel-check.mjs` checks the declared batch for conflicting paths, resources and dependencies.
    - `verify` requires a started or completed module and validated dependencies. Any `--cmd` value must match the plan. A temporary per-plan lock prevents simultaneous runs of `verify` and rerunning `check`. It does not prevent manual edits or changes to a separate copy.
    - In environments that block child processes, use `--in-process` for a single `node:test` file, e.g. `node tests/example.test.mjs`. This uses a worker thread in the same process. Additional arguments and compound commands require the default external mode.
